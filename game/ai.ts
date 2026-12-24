@@ -46,9 +46,9 @@ export function runAI(g: Game, e: Enemy, dt: number, spd: number) {
           e.st = 'idle'; e.cd = shootDelay + Math.random() * 0.6;
         }
       } else {
-        if (dist < 80) chase(e, g, sp, Math.PI);
-        else if (dist > 140) chase(e, g, sp);
-        else chase(e, g, sp * 0.7, Math.PI / 2 * (Math.sin(e.seed + e.t * 0.7) > 0 ? 1 : -1));
+        // плавный переход без дрожания на границах 80 и 140
+        const k = Math.min(1, Math.max(0, (140 - dist) / 60));
+        chase(e, g, dist > 140 ? sp : sp * 0.7, (e.id % 2 ? 1 : -1) * Math.PI * k);
         if (e.cd <= 0 && dist < 200 && los()) { e.st = 'aim'; e.stT = 0.45; }
       }
       break;
@@ -85,9 +85,10 @@ export function runAI(g: Game, e: Enemy, dt: number, spd: number) {
           e.st = 'idle'; e.cd = 2 + Math.random() * 0.6;
         }
       } else {
-        if (dist < 70) chase(e, g, sp, Math.PI);
-        else if (dist > 120) chase(e, g, sp);
-        else chase(e, g, sp * 0.6, Math.PI / 2);
+        // плавный переход: далеко — прямо к игроку, ближе 120 — обход по дуге, ближе 70 — отступ.
+        // Резкого переключения нет, иначе враг дрожит на границе и застревает
+        const k = Math.min(1, Math.max(0, (120 - dist) / 50));
+        chase(e, g, dist > 120 ? sp : sp * 0.6, (e.id % 2 ? 1 : -1) * Math.PI * k);
         if (e.cd <= 0 && los()) { e.st = 'aim'; e.stT = 0.5; }
       }
       break;

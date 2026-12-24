@@ -53,7 +53,7 @@ export const QUESTS: Quest[] = [
   { id: 'slimeking', npc: 'elder', title: 'Король слизней', desc: 'Победить Короля слизней', goal: 1, reward: 200, progress: (t) => of(t, 'slimeKing') },
   { id: 'win', npc: 'elder', title: 'Конец пути', desc: 'Пройти все этажи Глубин', goal: 1, reward: 400, gems: 10, progress: (t) => t.wins },
   { id: 'coins500', npc: 'merchant', title: 'Казна', desc: 'Заработать 500 монет всего', goal: 500, reward: 100, progress: (t) => t.coinsEarned },
-  { id: 'bosses3', npc: 'merchant', title: 'Охотник на боссов', desc: 'Победить боссов 3 раза', goal: 3, reward: 150, gems: 3, progress: (t) => of(t, 'slimeKing', 'lich') },
+  { id: 'bosses3', npc: 'merchant', title: 'Охотник на боссов', desc: 'Победить боссов 3 раза', goal: 3, reward: 150, gems: 3, progress: (t) => of(t, 'slimeKing', 'lich', 'boneKing', 'ogreTyrant') },
 ];
 
 const knownHeroes = () => HEROES.map((h) => h.id);

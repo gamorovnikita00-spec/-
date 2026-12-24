@@ -20,7 +20,10 @@ export interface Callbacks {
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const rndi = (a: number, b: number) => Math.floor(rnd(a, b + 1));
+// боссы идут по кругу: по одному на этаж, после четвёртого снова с начала
+const BOSS_ORDER = ['slimeKing', 'lich', 'boneKing', 'ogreTyrant'];
 const ENEMY_COLORS: Record<string, string> = {
+  goblinBrute: '#74c452', bloodBat: '#b0203a', frostMage: '#7fdcff', boneArcher: '#f0ebdc', boarTusker: '#a0703a', ogreGuard: '#8a6a3a', boneKing: '#f0ebdc', ogreTyrant: '#8a5a2a',
   goblin: '#74c452', archer: '#74c452', slime: '#5fd36b', slimeS: '#5fd36b', bat: '#8a45b8', skeleton: '#f0ebdc', bomber: '#4b5070',
   boar: '#9a6440', mage: '#8a1f3d', turret: '#8791ad', ogre: '#8fa05c', slimeKing: '#5fd36b', lich: '#5a36a0',
 };
@@ -318,6 +321,39 @@ export class Game {
     return true;
   }
   // nearest free floor point to (x, y): used for loot that must never end up inside a wall
+  // враг застрял в кармане: ищем путь по свободным клеткам комнаты до игрока и переносим его на несколько клеток вперёд по этому пути
+  unjam(e: Enemy, hw: number) {
+    const lv = this.level; const p = this.player; const W = lv.mw;
+    const room = lv.rooms[e.room];
+    const start = Math.floor(e.y / T) * W + Math.floor(e.x / T);
+    const goal = Math.floor(p.y / T) * W + Math.floor(p.x / T);
+    const prev = new Map<number, number>([[start, -1]]);
+    const q = [start];
+    let found = -1;
+    for (let h = 0; h < q.length && h < 6000; h++) {
+      const cur = q[h];
+      if (cur === goal) { found = cur; break; }
+      const cx = cur % W; const cy = Math.floor(cur / W);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const nx = cx + dx; const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= lv.mh) continue;
+        const ni = ny * W + nx;
+        if (prev.has(ni)) continue;
+        const x = nx * T + T / 2; const y = ny * T + T / 2;
+        if (ni !== goal && (this.boxBlocked(x, y, hw) || this.roomAt(x, y) !== room)) continue;
+        prev.set(ni, cur); q.push(ni);
+      }
+    }
+    if (found < 0) return;
+    const path: number[] = [];
+    for (let c = found; c !== -1; c = prev.get(c)!) path.unshift(c);
+    const step = path[Math.min(3, path.length - 1)];
+    const x = (step % W) * T + T / 2; const y = Math.floor(step / W) * T + T / 2;
+    if (this.boxBlocked(x, y, hw)) return;
+    e.x = x; e.y = y; e.stuckT = 0; e.steerT = 0;
+    this.pfx(e.x, e.y, 4, ENEMY_COLORS[e.def.id] || '#fff', 40, 0.3, 1, 0);
+  }
+
   freeNear(x: number, y: number, hw = 0): { x: number; y: number } {
     const free = (px: number, py: number) => (hw > 0 ? !this.boxBlocked(px, py, hw) : !this.blockedAt(px, py));
     if (free(x, y)) return { x, y };
@@ -1217,7 +1253,7 @@ export class Game {
     r.wave++;
     sfx('spawn');
     if (r.type === 'boss') {
-      const id = this.floor % 2 === 1 ? 'slimeKing' : 'lich';
+      const id = BOSS_ORDER[(this.floor - 1) % BOSS_ORDER.length];
       const b = this.spawnEnemy(id, (r.x + r.w / 2) * T, (r.y + r.h / 2 - 3) * T, r.id);
       b.spawn = 1.2;
       this.boss = b;
@@ -1252,7 +1288,7 @@ export class Game {
       id: this.nextId++, def, x, y, vx: 0, vy: 0, mx: 0, my: 0, hp, maxHp: hp, r: def.r, t: Math.random() * 2, st: 'idle', stT: 0.5 + Math.random(),
       cd: 1 + Math.random(), cd2: 0, face: 1, flash: 0, burn: 0, burnT: 0, slow: 0, elite: false, spawn: 0, anim: Math.random() * 5, aim: 0, warn: 0,
       z: 0, alpha: 1, room, dead: false, contactCd: 0.5, n: 0, tx: x, ty: y, invuln: false, squash: 0, seed: Math.random() * 100,
-      stuckT: 0, steerT: 0, steerA: 0, walkPhase: Math.random() * 4, walkBlend: 0, bobY: 0, dying: 0, bornT: 0,
+      stuckT: 0, steerT: 0, steerA: 0, jam: 0, walkPhase: Math.random() * 4, walkBlend: 0, bobY: 0, dying: 0, bornT: 0,
     };
     this.enemies.push(e);
     return e;
@@ -1373,6 +1409,8 @@ export class Game {
         e.vx *= Math.exp(-9 * dt); e.vy *= Math.exp(-9 * dt);
         if (want > 0.15 && e.def.speed > 0) {
           const moved = Math.hypot(e.x - ox, e.y - oy);
+          // застрял в кармане между препятствиями больше секунды — переносим в ближайшую свободную точку к игроку
+          if (moved < want * 0.2) { e.jam += dt; if (e.jam > 1) { this.unjam(e, hw); e.jam = 0; } } else e.jam = 0;
           if (moved < want * 0.35) {
             e.stuckT += dt;
             if (e.stuckT > 0.1 && e.steerT <= 0) {
