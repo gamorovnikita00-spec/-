@@ -127,9 +127,17 @@ if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNo
   const own = anyT.mkBullet({ x: px, y: py, vx: 60, vy: 0, dmg: 1, r: 2, life: 1, friendly: true, style: 'bullet' });
   const foe = anyT.mkBullet({ x: px, y: py, vx: 60, vy: 0, dmg: 1, r: 2, life: 1, friendly: false, style: 'eorb' });
   check('engine: own bullet gets tracer, enemy bullet does not', own.tracer === 'tracer-rainbow' && foe.tracer === null);
-  for (let i = 0; i < 12; i++) anyT.updateBullets(1 / 60);
-  check('engine: tracer keeps last 8 points', own.tr.length === 8, { len: own.tr.length });
+  for (let i = 0; i < 20; i++) anyT.updateBullets(1 / 60);
+  check('engine: tracer keeps last 14 points', own.tr.length === 14, { len: own.tr.length });
   check('engine: enemy bullet has no trail', foe.tr.length === 0, { len: foe.tr.length });
+  // след при ходьбе: цветные силуэты появляются, пока герой идёт
+  gt.keys.clear(); gt.keys.add('d');
+  for (let i = 0; i < 40; i++) gt.update(1 / 60);
+  check('engine: walking leaves coloured ghosts', gt.player.moving && gt.player.trail.length > 0, { moving: gt.player.moving, ghosts: gt.player.trail.length });
+  const plain = new Game(cvStub(), cvStub(), HEROES[0], { onDead: noop, onWin: noop, onPerks: noop, onPause: noop });
+  plain.keys.clear(); plain.keys.add('d');
+  for (let i = 0; i < 40; i++) plain.update(1 / 60);
+  check('engine: no cosmetic -> no walking ghosts', plain.player.trail.length === 0);
 }
 
 done('shop');
