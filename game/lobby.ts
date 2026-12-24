@@ -39,6 +39,12 @@ export const LOBBY_BOUNDS = { x0: 10, y0: 48, x1: WORLD_W - 10, y1: WORLD_H - 12
 export const LOBBY_SPAWN = { x: 256, y: 212 };
 
 // Точки взаимодействия: рядом с ними появляется подсказка и работает E / клик
+// Подписи на стенах и у объектов рисует HTML поверх канваса: их размер не зависит от масштаба пикселей
+export const LOBBY_LABELS = [
+  { text: 'ПОРТАЛ', x: 452, y: 58, color: '#e0c0ff' },
+  { text: 'ЛАВКА', x: 96, y: 61, color: '#ffc83d' },
+];
+
 export interface Spot { id: 'merchant' | 'elder' | 'chest' | 'portal'; x: number; y: number; r: number; prompt: string }
 export const LOBBY_SPOTS: Spot[] = [
   { id: 'merchant', x: 96, y: 118, r: 30, prompt: 'E — торговля' },
@@ -87,9 +93,16 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 interface Part { x: number; y: number; vx: number; vy: number; t: number; max: number; c: string; size: number; grav: number }
 
+// Что показать поверх канваса в этом кадре (координаты — CSS-пиксели экрана)
+export interface LobbyFrame {
+  prompt: { text: string; x: number; y: number } | null;
+  labels: { text: string; x: number; y: number; color: string }[];
+}
+
 export interface LobbyHooks {
   onInteract: (id: Spot['id']) => void;
   onNear: (id: Spot['id'] | null) => void;
+  onFrame?: (f: LobbyFrame) => void;
 }
 
 export class LobbyScene {
@@ -542,8 +555,6 @@ export class LobbyScene {
     c.fillStyle = 'rgba(40,10,70,0.85)';
     c.beginPath(); c.ellipse(0, 0, 9, 4.5, 0, 0, Math.PI * 2); c.fill();
     c.restore();
-    c.font = '6px "Press Start 2P", monospace'; c.textAlign = 'center';
-    c.fillStyle = '#000'; c.fillText('ПОРТАЛ', PORTAL.x + 1, 62); c.fillStyle = '#e0c0ff'; c.fillText('ПОРТАЛ', PORTAL.x, 61);
 
     // торговка за прилавком: рисуем до прилавка, прилавок перекрывает ноги; покачивается и подпрыгивает
     const mHop = Math.sin(Math.min(1, this.hop.merchant / 0.45) * Math.PI) * 4;
@@ -565,9 +576,7 @@ export class LobbyScene {
     }
     this.R(36, 66, 122, 1, '#2a1518'); this.R(36, 80, 122, 1, '#2a1518');
     this.R(36, 96, 4, 22, '#6b4a2a'); this.R(154, 96, 4, 22, '#6b4a2a');
-    this.R(60, 58, 72, 9, '#14172a'); c.font = '5px "Press Start 2P", monospace'; c.fillStyle = '#ffc83d'; c.textAlign = 'center';
-    c.fillText('ЛАВКА', 96, 65);
-
+    this.R(60, 58, 72, 9, '#14172a'); 
     // доска квестов со свитками
     this.R(40, 150, 4, 22, '#6b4a2a'); this.R(70, 150, 4, 22, '#6b4a2a');
     this.R(40, 150, 34, 16, '#8b5e34'); this.R(41, 151, 32, 14, '#5c3a1c');
@@ -652,15 +661,24 @@ export class LobbyScene {
       c.save(); c.strokeStyle = `rgba(255,200,61,${0.5 + 0.3 * pu})`; c.lineWidth = 1;
       c.setLineDash([3, 3]); c.beginPath(); c.ellipse(s.x, s.y + 4, rx, rx * 0.4, 0, 0, Math.PI * 2); c.stroke(); c.restore();
 
-      const yy = PROMPT_Y[s.id] + Math.round(Math.sin(this.time * 4) * 1);
-      c.font = '6px "Press Start 2P", monospace';
-      const w = c.measureText(s.prompt).width + 8;
-      const bx = Math.round(s.x - w / 2);
-      this.R(bx, yy, w, 10, '#14172a');
-      this.R(bx, yy, w, 1, '#ffc83d'); this.R(bx, yy + 9, w, 1, '#ffc83d');
-      c.fillStyle = '#fff7c2'; c.textAlign = 'left';
-      c.fillText(s.prompt, bx + 4, yy + 7);
     }
+  }
+
+  // мир -> CSS-пиксели экрана (как в draw: та же смещающая логика)
+  private toScreen(x: number, y: number) {
+    const v = this.view();
+    const ox = this.VW >= WORLD_W ? Math.floor((this.VW - WORLD_W) / 2) : Math.round(clamp(v.x, 0, WORLD_W - this.VW));
+    const oy = this.VH >= WORLD_H ? Math.floor((this.VH - WORLD_H) / 2) : Math.round(clamp(v.y, 0, WORLD_H - this.VH));
+    const vx = this.VW >= WORLD_W ? x + ox : x - ox;
+    const vy = this.VH >= WORLD_H ? y + oy : y - oy;
+    return { x: vx * (window.innerWidth / this.VW), y: vy * (window.innerHeight / this.VH) };
+  }
+
+  private frame(): LobbyFrame {
+    const s = this.near ? LOBBY_SPOTS.find((x) => x.id === this.near)! : null;
+    const prompt = s ? { text: s.prompt, ...this.toScreen(s.x, PROMPT_Y[s.id]) } : null;
+    const labels = LOBBY_LABELS.map((l) => ({ text: l.text, color: l.color, ...this.toScreen(l.x, l.y) }));
+    return { prompt, labels };
   }
 
   private draw() {
@@ -687,6 +705,7 @@ export class LobbyScene {
     } else {
       s.drawImage(this.buf, ox, oy, this.VW, this.VH, 0, 0, this.VW, this.VH);
     }
+    this.hooks.onFrame?.(this.frame());
 
     // 3) переход в поход: вспышка
     if (this.portalT >= 0) {
