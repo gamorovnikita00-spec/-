@@ -25,6 +25,8 @@ export interface Enemy {
   anim: number; aim: number; warn: number; z: number; alpha: number; room: number; dead: boolean;
   contactCd: number; n: number; tx: number; ty: number; invuln: boolean; squash: number; seed: number;
   stuckT: number; steerT: number; steerA: number;
+  // анимация ходьбы и смерти
+  walkPhase: number; walkBlend: number; bobY: number; dying: number; bornT: number;
 }
 
 export interface Player {
@@ -33,6 +35,10 @@ export interface Player {
   hp: number; maxHp: number; armor: number; maxArmor: number; energy: number; maxEnergy: number;
   weapons: [WeaponInst, WeaponInst | null]; cur: number;
   aim: number; face: 1 | -1; walkT: number; moving: boolean;
+  // анимация: фаза шага идёт от пройденного пути, blend плавно гасит походку на остановке
+  walkPhase: number; walkBlend: number; idleT: number; turnT: number; stepParity: number;
+  bobY: number; scaleX: number; scaleY: number; animFrame: number; squashT: number; hurtT: number;
+  trail: { x: number; y: number; t: number }[]; deathT: number;
   invuln: number; armorT: number; armorTick: number; flash: number;
   skillCd: number; dual: number; buff: number; dash: { t: number; dx: number; dy: number } | null;
   charge: number; spin: number; swing: { t: number; max: number; dir: number; arc: number; ang: number; w: WeaponDef } | null;

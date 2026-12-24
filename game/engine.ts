@@ -6,6 +6,7 @@ import { HEROES, PERKS, type Perk } from './heroes';
 import { runAI } from './ai';
 import { drawGame } from './render';
 import { sfx, initAudio, setMusic, musicTick } from './audio';
+import { getSettings } from './settings';
 import type { Bullet, Chest, Enemy, Fx, FloatText, HeroDef, Particle, Pickup, Player, Prop, Turret, WeaponDrop } from './types';
 
 export interface Stats { kills: number; coins: number; time: number; floor: number; hero: string; best: number; streak: number }
@@ -81,6 +82,8 @@ export class Game {
       hero: h, x: 0, y: 0, vx: 0, vy: 0, hp: h.hp, maxHp: h.hp, armor: h.armor, maxArmor: h.armor, energy: h.energy, maxEnergy: h.energy,
       weapons: [mkWeapon(h.weapons[0]), h.weapons[1] ? mkWeapon(h.weapons[1]) : null], cur: 0,
       aim: 0, face: 1, walkT: 0, moving: false, invuln: 0, armorT: 0, armorTick: 0, flash: 0,
+      walkPhase: 0, walkBlend: 0, idleT: 0, turnT: 0, stepParity: 0,
+      bobY: 0, scaleX: 1, scaleY: 1, animFrame: 0, squashT: 0, hurtT: 0, trail: [], deathT: 0,
       skillCd: 0, dual: 0, buff: 0, dash: null, charge: 0, spin: 0, swing: null, kick: 0, coins: 0, queue: [],
       mods: { dmg: 1, rate: 1, crit: 0, speed: 1, pierce: 0, vamp: 0, magnet: 1, armorRegen: 1 }, clickT: 0,
     };
@@ -344,7 +347,11 @@ export class Game {
     }
     return best || this.curRoom;
   }
-  shake(n: number) { this.shakePow = Math.min(12, Math.max(this.shakePow, n)); }
+  shake(n: number) {
+    const k = getSettings().shake;
+    if (k <= 0) { this.shakePow = 0; return; }
+    this.shakePow = Math.min(12, Math.max(this.shakePow, n * k));
+  }
   // An enemy only engages the player when the player is inside its room,
   // or close and in plain sight (so wandering guards can still be provoked).
   engages(e: Enemy): boolean {
@@ -357,6 +364,9 @@ export class Game {
     return d < 72 && this.clearLine(e.x, e.y, p.x, p.y);
   }
   pfx(x: number, y: number, n: number, color: string, speed = 60, life = 0.4, size = 1, grav = 0, glow = false) {
+    const dens = getSettings().particles;
+    if (dens <= 0) return;
+    n = Math.max(1, Math.round(n * dens));
     for (let i = 0; i < n; i++) {
       if (this.parts.length > 900) return;
       const a = Math.random() * Math.PI * 2;
@@ -364,7 +374,8 @@ export class Game {
       this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: life * rnd(0.6, 1), max: life, color, size, grav, fric: 3, glow });
     }
   }
-  text(x: number, y: number, text: string, color = '#fff', size = 1) {
+  text(x: number, y: number, text: string, color = '#fff', size = 1, kind: 'info' | 'dmg' = 'info') {
+    if (kind === 'dmg' && !getSettings().dmgNumbers) return;
     if (this.texts.length > 60) this.texts.shift();
     this.texts.push({ x: x + rnd(-4, 4), y, text, color, t: 0.8, vy: -28, size });
   }
@@ -399,7 +410,7 @@ export class Game {
       } else if (this.fadeDir < 0 && this.fade <= 0) { this.fade = 0; this.fadeDir = 0; }
     }
     if (this.state === 'dead') {
-      this.deadT += dt; this.updateFx(dt * 0.4); setMusic('off');
+      this.deadT += dt; this.player.deathT += dt; this.updateFx(dt * 0.4); setMusic('off');
       if (!this.deadSent && this.deadT >= 1.8) { this.deadSent = true; this.cb.onDead(this.statsNow()); }
       return;
     }
@@ -434,7 +445,9 @@ export class Game {
     this.updateEnemies(dt);
     this.updateTurrets(dt);
     this.updateBullets(dt);
-    if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
+    // убитые враги доигрывают анимацию смерти (~0.34 с) и только потом уходят из списка
+    for (const e of this.enemies) if (e.dead && e.dying > 0) e.dying = Math.max(0, e.dying - dt);
+    if (this.enemies.some((e) => e.dead && e.dying <= 0)) this.enemies = this.enemies.filter((e) => !e.dead || e.dying > 0);
     this.updatePickups(dt);
     this.updateFx(dt);
     this.updateDoors(dt);
@@ -476,6 +489,102 @@ export class Game {
     sfx('swap');
   }
 
+  // ------------------------------------------------------------ анимация ходьбы
+  // Общая для героя: фаза шага идёт от пройденного расстояния, поэтому скорость
+  // ног всегда совпадает со скоростью движения. На остановке походка не обрывается
+  // резко, а плавно затухает за ~0.15 с.
+  static readonly STRIDE = 7.5; // пикселей мира на один шаг
+
+  animateWalk(p: Player, dist: number, dt: number) {
+    const moving = dist > 0.02;
+    const target = moving ? 1 : 0;
+    const k = 1 - Math.exp(-13 * dt);
+    p.walkBlend += (target - p.walkBlend) * k;
+    if (p.walkBlend < 0.004) p.walkBlend = 0;
+    if (moving) {
+      const prev = Math.floor(p.walkPhase);
+      p.walkPhase += dist / Game.STRIDE;
+      p.idleT = 0;
+      const beat = Math.floor(p.walkPhase);
+      if (beat !== prev) {
+        p.stepParity ^= 1;
+        this.footstep(p);
+      }
+    } else {
+      p.idleT += dt;
+      // остановились — доводим фазу до целого шага, чтобы поза не застывала на полшаге
+      if (p.walkBlend < 0.05) p.walkPhase = 0;
+    }
+  }
+
+  // пыль из-под ног на каждом шаге, поочерёдно левой и правой
+  footstep(p: Player) {
+    if (this.parts.length > 700) return;
+    const st = getSettings();
+    if (st.particles <= 0) return;
+    const side = p.stepParity ? 1 : -1;
+    const bx = p.x + side * 3 * (p.face < 0 ? -1 : 1);
+    for (let i = 0; i < Math.max(1, Math.round(2 * st.particles)); i++) {
+      this.parts.push({
+        x: bx + rnd(-1, 1), y: p.y + 7 + rnd(-1, 1),
+        vx: -side * 14 * (p.face < 0 ? -1 : 1) + rnd(-6, 6), vy: rnd(-12, -3),
+        life: rnd(0.22, 0.34), max: 0.34, color: '#b9b2a0', size: 1, grav: -18, fric: 4,
+      });
+    }
+  }
+
+  // кадр спрайта, покачивание и масштаб — считается здесь, чтобы рендер был простым,
+  // а анимацию можно было проверить тестами без браузера
+  animateBody(p: Player, dt: number) {
+    if (p.turnT > 0) p.turnT = Math.max(0, p.turnT - dt);
+    if (p.squashT > 0) p.squashT = Math.max(0, p.squashT - dt);
+    if (p.hurtT > 0) p.hurtT = Math.max(0, p.hurtT - dt);
+    for (const t of p.trail) t.t -= dt;
+    if (p.trail.length) p.trail = p.trail.filter((t) => t.t > 0);
+
+    const b = p.walkBlend;
+    const phase = p.walkPhase * Math.PI; // один шаг = половина цикла
+    // покачивание корпуса: два подъёма на полный цикл, гаснет вместе с походкой
+    let bob = -Math.abs(Math.sin(phase)) * b;
+    // дыхание в покое: медленный вдох раз в ~2.4 с
+    if (b < 0.08) bob += Math.max(0, Math.sin(p.idleT * 2.6)) * (p.idleT > 0.6 ? 1 : 0) * (1 - b * 12 > 0 ? 1 - b * 12 : 0);
+    p.bobY = bob;
+
+    // приседание и поворот: короткий squash-stretch, чтобы тело не было «деревянным»
+    let sx = 1; let sy = 1;
+    if (p.turnT > 0) { const t = p.turnT / 0.14; sx -= 0.16 * t; sy += 0.1 * t; }
+    if (p.squashT > 0) { const t = p.squashT / 0.22; sx += 0.18 * t; sy -= 0.22 * t; }
+    if (p.hurtT > 0) { const t = p.hurtT / 0.18; sx += 0.22 * t; sy -= 0.16 * t; }
+    // лёгкое приседание на каждом шаге
+    sy -= 0.05 * b * Math.abs(Math.sin(phase));
+    p.scaleX = sx; p.scaleY = sy;
+
+    // beat походки 0..3 (0 — покой, 1 — шаг левой, 3 — пронос, 2 — шаг правой);
+    // итоговый кадр спрайта выбирается в рендере, т.к. у разных героев разное число кадров
+    const beat = Math.floor(p.walkPhase * 2) % 4;
+    p.animFrame = b > 0.18 ? beat : -1;
+  }
+
+  // ходьба врага: та же логика, что у героя — фаза от пройденного пути и плавное затухание.
+  // У летунов и слизней своя анимация, им шаг не нужен.
+  animateEnemyWalk(e: Enemy, dist: number, dt: number) {
+    const moving = dist > 0.02 && !e.def.fly;
+    const k = 1 - Math.exp(-11 * dt);
+    e.walkBlend += ((moving ? 1 : 0) - e.walkBlend) * k;
+    if (e.walkBlend < 0.004) e.walkBlend = 0;
+    if (moving) {
+      // крупные враги шагают реже, мелкие — чаще
+      const stride = Game.STRIDE * Math.max(0.8, Math.min(2.2, (e.def.r || 6) / 6));
+      e.walkPhase += dist / stride;
+      e.bobY = -Math.abs(Math.sin(e.walkPhase * Math.PI)) * e.walkBlend;
+    } else if (e.walkBlend < 0.05) {
+      e.walkPhase = 0; e.bobY = 0;
+    } else {
+      e.bobY = -Math.abs(Math.sin(e.walkPhase * Math.PI)) * e.walkBlend;
+    }
+    if (e.spawn <= 0 && e.bornT < 1) e.bornT = Math.min(1, e.bornT + dt * 4);
+  }
+
   updatePlayer(dt: number) {
     const p = this.player;
     // safety net: never stay inside a blocked tile (closed door, prop, wall) — it would eat every shot at the muzzle
@@ -495,16 +604,23 @@ export class Game {
       const ds = 330;
       this.moveBox(p, p.dash.dx * ds * dt, 0, 4);
       this.moveBox(p, 0, p.dash.dy * ds * dt, 4);
+      // след рывка: силуэты героя остаются позади и тают
+      p.trail.push({ x: p.x, y: p.y, t: 0.26 });
+      if (p.trail.length > 10) p.trail.shift();
       if (Math.random() < 0.8) this.parts.push({ x: p.x, y: p.y + 2, vx: 0, vy: 0, life: 0.25, max: 0.25, color: '#7be6a0', size: 3, grav: 0, fric: 1 });
       if (p.dash.t <= 0) p.dash = null;
     } else {
+      const ox = p.x; const oy = p.y;
       p.moving = ax.x !== 0 || ax.y !== 0;
       this.moveBox(p, (ax.x * sp + p.vx) * dt, 0, 4);
       this.moveBox(p, 0, (ax.y * sp + p.vy) * dt, 4);
       p.vx *= Math.exp(-10 * dt); p.vy *= Math.exp(-10 * dt);
-      if (p.moving) p.walkT += dt * 9;
-      else p.walkT = 0;
+      // фаза шага считается от реально пройденного пути: упёрлись в стену — ноги стоят,
+      // замедлились — шаг реже. Поэтому ноги больше не «едут» по полу.
+      const dist = Math.hypot(p.x - ox, p.y - oy);
+      this.animateWalk(p, dist, dt);
     }
+    if (p.dash) { p.walkBlend += (1 - p.walkBlend) * (1 - Math.exp(-14 * dt)); p.idleT = 0; }
 
     // aim
     const t = this.touch;
@@ -515,7 +631,9 @@ export class Game {
       const wm = this.worldMouse();
       p.aim = Math.atan2(wm.y - (p.y - 2), wm.x - p.x);
     }
-    p.face = Math.cos(p.aim) >= 0 ? 1 : -1;
+    const nf: 1 | -1 = Math.cos(p.aim) >= 0 ? 1 : -1;
+    if (nf !== p.face) { p.face = nf; p.turnT = 0.14; } // разворот — короткий squash вместо мгновенного отзеркаливания
+    this.animateBody(p, dt);
 
     // armor regen
     if (p.armorT > 0) p.armorT -= dt;
@@ -1110,7 +1228,7 @@ export class Game {
       id: this.nextId++, def, x, y, vx: 0, vy: 0, mx: 0, my: 0, hp, maxHp: hp, r: def.r, t: Math.random() * 2, st: 'idle', stT: 0.5 + Math.random(),
       cd: 1 + Math.random(), cd2: 0, face: 1, flash: 0, burn: 0, burnT: 0, slow: 0, elite: false, spawn: 0, anim: Math.random() * 5, aim: 0, warn: 0,
       z: 0, alpha: 1, room, dead: false, contactCd: 0.5, n: 0, tx: x, ty: y, invuln: false, squash: 0, seed: Math.random() * 100,
-      stuckT: 0, steerT: 0, steerA: 0,
+      stuckT: 0, steerT: 0, steerA: 0, walkPhase: Math.random() * 4, walkBlend: 0, bobY: 0, dying: 0, bornT: 0,
     };
     this.enemies.push(e);
     return e;
@@ -1199,9 +1317,11 @@ export class Game {
       if (e.slow > 0) { e.slow -= dt; if (Math.random() < 0.15) this.parts.push({ x: e.x + rnd(-4, 4), y: e.y + rnd(-4, 4), vx: 0, vy: 10, life: 0.4, max: 0.4, color: '#bdf2ff', size: 1, grav: 0, fric: 1 }); }
       // enemies of other rooms stay put and ignore the player (no cross-room sniping or attacks through walls)
       if (!this.engages(e)) {
+        const gx = e.x; const gy = e.y;
         e.vx *= Math.exp(-9 * dt); e.vy *= Math.exp(-9 * dt);
         if (!e.def.immovable) { this.moveBox(e, e.vx * dt, 0, 4); this.moveBox(e, 0, e.vy * dt, 4); }
         e.st = 'idle'; e.invuln = false; e.alpha = 1;
+        this.animateEnemyWalk(e, Math.hypot(e.x - gx, e.y - gy), dt);
         continue;
       }
       e.aim = Math.atan2(p.y - e.y, p.x - e.x);
@@ -1210,6 +1330,7 @@ export class Game {
       e.mx = 0; e.my = 0;
       runAI(this, e, dt, spd);
       if (e.dead) continue;
+      const ex0 = e.x; const ey0 = e.y;
       if (!e.def.immovable) {
         const hw = Math.min(e.r - 1, 6);
         let wantX = (e.mx + e.vx) * dt; let wantY = (e.my + e.vy) * dt;
@@ -1249,6 +1370,7 @@ export class Game {
           } else e.stuckT = Math.max(0, e.stuckT - dt * 2);
         }
       }
+      this.animateEnemyWalk(e, Math.hypot(e.x - ex0, e.y - ey0), dt);
       // contact
       if (e.def.contact > 0 && e.contactCd <= 0 && e.z < 4 && e.alpha > 0.8) {
         const d = Math.hypot(p.x - e.x, p.y - e.y);
@@ -1273,7 +1395,7 @@ export class Game {
         }
       }
     }
-    this.enemies = this.enemies.filter((e) => !e.dead);
+    this.enemies = this.enemies.filter((e) => !e.dead || e.dying > 0);
   }
 
   eshoot(e: Enemy, ang: number, speed: number, style: string, dmg = 1, r = 2.5, life = 4) {
@@ -1307,7 +1429,7 @@ export class Game {
     if (o.burn) { e.burn = Math.max(e.burn, o.burn); }
     if (o.slow) e.slow = Math.max(e.slow, o.slow);
     if (!o.quiet) {
-      this.text(e.x, e.y - e.r - 6, String(Math.max(1, Math.round(dmg))), o.crit ? '#ffe36b' : '#ffffff', o.crit ? 1.4 : 1);
+      this.text(e.x, e.y - e.r - 6, String(Math.max(1, Math.round(dmg))), o.crit ? '#ffe36b' : '#ffffff', o.crit ? 1.4 : 1, 'dmg');
       sfx(o.crit ? 'crit' : 'hit', 0.6);
       this.pfx(e.x, e.y - 2, o.crit ? 6 : 3, ENEMY_COLORS[e.def.id] || '#fff', 60, 0.25, 1, 120);
     }
@@ -1317,6 +1439,8 @@ export class Game {
   killEnemy(e: Enemy, silent: boolean) {
     if (e.dead) return;
     e.dead = true;
+    e.dying = e.def.boss ? 0.5 : 0.34; // успевает схлопнуться и погаснуть
+    e.squash = 1;
     const col = ENEMY_COLORS[e.def.id] || '#fff';
     this.stats.kills++;
     const big = e.def.boss ? 3 : 1;
@@ -1327,16 +1451,17 @@ export class Game {
     sfx('kill', 0.7);
     this.hitstop = Math.max(this.hitstop, e.def.boss ? 0.16 : 0.025);
     // kill streak: consecutive kills within 3s build a combo with a coin multiplier
+    const prevMult = this.comboMult();
     this.streak++;
     this.streakT = 3;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
     this.killFlash = e.def.boss ? 1 : 0.45;
     if (this.streak >= 3 && !silent) {
-      const before = this.comboMult();
-      const bonus = this.streak * this.comboMult();
+      const mult = this.comboMult();
+      const bonus = this.streak * mult;
       this.player.coins += bonus;
       this.stats.coins += bonus;
-      if (this.comboMult() > before) {
+      if (mult > prevMult) {
         // combo level up: big banner, fanfare, shockwave around the player
         this.comboBanner = { n: this.comboMult(), t: 1.6 };
         this.fxs.push({ type: 'ring', x: this.player.x, y: this.player.y, r0: 4, r1: 44, t: 0, max: 0.4, color: '#ffb02e' });
@@ -1497,19 +1622,21 @@ export class Game {
     const rest = dmg - absorb;
     p.hp -= rest;
     p.invuln = 0.9; p.armorT = 3.2; p.armorTick = 1.2; p.flash = 0.2;
+    p.hurtT = 0.18; p.squashT = 0.22; // вздрагивание и приседание от удара
     const d = Math.hypot(p.x - sx, p.y - sy) || 1;
     p.vx += (p.x - sx) / d * 120; p.vy += (p.y - sy) / d * 120;
     this.shake(4);
     this.hitstop = 0.06;
     if (rest > 0) { sfx('hurt'); this.pfx(p.x, p.y, 10, '#e0463f', 90, 0.5, 2, 100); }
     else { sfx('armor'); this.pfx(p.x, p.y, 8, '#9fd8ff', 90, 0.4, 1, 0, true); }
-    this.text(p.x, p.y - 12, `-${dmg}`, rest > 0 ? '#ff5a5a' : '#9fd8ff', 1.2);
+    this.text(p.x, p.y - 12, `-${dmg}`, rest > 0 ? '#ff5a5a' : '#9fd8ff', 1.2, 'dmg');
     if (p.hp <= 0) this.die();
   }
 
   die() {
     this.state = 'dead';
     this.deadT = 0; this.deadSent = false;
+    this.player.deathT = 0; this.player.trail.length = 0;
     setMusic('off');
     sfx('die');
     const p = this.player;

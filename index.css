@@ -57,3 +57,36 @@ canvas { display: block; }
   color: transparent;
   filter: drop-shadow(0 4px 0 #3a0e06);
 }
+
+/* ---------- главное меню и настройки ---------- */
+@keyframes menu-in { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes view-in { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes title-drop { 0% { transform: translateY(-40px) scale(1.15); opacity: 0; } 60% { transform: translateY(6px) scale(1); opacity: 1; } 80% { transform: translateY(-3px); } 100% { transform: translateY(0); } }
+@keyframes glow-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,200,80,0.0); } 50% { box-shadow: 0 0 22px 2px rgba(255,200,80,0.35); } }
+
+.menu-in { animation: menu-in 0.45s ease-out both; }
+.view-in { animation: view-in 0.3s ease-out both; }
+.title-drop { animation: title-drop 0.7s cubic-bezier(.2,.8,.3,1) both; }
+.menu-btn { width: 300px; max-width: 86vw; text-align: center; }
+.menu-btn-primary { animation: glow-pulse 2.4s ease-in-out infinite; }
+
+/* кнопка-пункт меню с подсветкой при наведении */
+.px-tile { transition: transform 0.12s, filter 0.12s; }
+.px-tile:hover { transform: translateY(-3px); filter: brightness(1.12); }
+
+/* переключатель вкл/выкл */
+.opt-toggle {
+  font-family: var(--px); font-size: 10px; min-width: 84px; padding: 8px 6px;
+  border: 3px solid #5b6396; background: #2a2f55; color: #cbd3f5; cursor: pointer;
+}
+.opt-toggle.on { background: #2a6a4a; border-color: #7bf0a0; color: #fff; }
+.opt-toggle:active { transform: translateY(2px); }
+
+/* ползунок */
+.px-range { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; background: #0a0b16; border: 3px solid #5b6396; cursor: pointer; }
+.px-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 22px; background: #ffc83d; border: 3px solid #3a2a06; cursor: pointer; }
+.px-range::-moz-range-thumb { width: 12px; height: 20px; background: #ffc83d; border: 3px solid #3a2a06; cursor: pointer; border-radius: 0; }
+
+.settings-row { display: grid; grid-template-columns: 1fr minmax(120px, 1.1fr) 56px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 2px dashed #2a2f55; }
+.settings-row:last-child { border-bottom: 0; }
+@media (max-width: 640px) { .settings-row { grid-template-columns: 1fr 1fr; } }

@@ -11,14 +11,17 @@ export interface SpriteSrc {
 export const OUTLINE = '#10101a';
 
 // ---------- humanoid helper (top 12 rows + 4 rows of legs) ----------
+// Кадры: 0 — покой, 1 — шаг левой вперёд, 2 — шаг правой вперёд, 3 — пронос (ноги вместе, корпус выше).
+// Цикл ходьбы 1 → 3 → 2 → 3 даёт нормальную походку, а не «топ-топ на месте».
 const LEG_IDLE = ['....qpp.', '....qpp.', '....fff.', '...ffff.'];
 const LEG_W1 = ['....qpp..ppq....', '....qpp...ff....', '....fff.........', '...ffff.........'];
 const LEG_W2 = ['....qpp..ppq....', '....ff...ppq....', '.........fff....', '.........ffff...'];
+const LEG_PASS = ['....qpp..ppq....', '....qpp..ppq....', '.....ff..ff.....', '................'];
 
 function humanoid(top: string[], pal: Pal): SpriteSrc {
   return {
     w: 16,
-    frames: [top.concat(LEG_IDLE), top.concat(LEG_W1), top.concat(LEG_W2)],
+    frames: [top.concat(LEG_IDLE), top.concat(LEG_W1), top.concat(LEG_W2), top.concat(LEG_PASS)],
     pal,
   };
 }
