@@ -1,4 +1,4 @@
-import { ENEMY_SPRITES, HERO_SPRITES, PROP_SPRITES, WEAPON_SPRITES, raster, type SpriteSrc } from './spriteData';
+import { ENEMY_SPRITES, HERO_SPRITES, NPC_SPRITES, PROP_SPRITES, WEAPON_SPRITES, raster, type SpriteSrc } from './spriteData';
 import type { Level } from './level';
 
 export const T = 16;
@@ -54,6 +54,7 @@ export function initSprites() {
   for (const [k, v] of Object.entries(ENEMY_SPRITES)) SPR['e_' + k] = build(v);
   for (const [k, v] of Object.entries(PROP_SPRITES)) SPR['p_' + k] = build(v);
   for (const [k, v] of Object.entries(WEAPON_SPRITES)) SPR['w_' + k] = build(v);
+  for (const [k, v] of Object.entries(NPC_SPRITES)) SPR['n_' + k] = build(v);
 }
 
 const tintCache = new Map<string, HTMLCanvasElement>();

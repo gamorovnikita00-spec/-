@@ -36,6 +36,7 @@ export interface Player {
   weapons: [WeaponInst, WeaponInst | null]; cur: number;
   aim: number; face: 1 | -1; walkT: number; moving: boolean;
   // анимация: фаза шага идёт от пройденного пути, blend плавно гасит походку на остановке
+  rageT: number; // берсерк: сколько секунд ещё действует ярость
   walkPhase: number; walkBlend: number; idleT: number; turnT: number; stepParity: number;
   bobY: number; scaleX: number; scaleY: number; animFrame: number; squashT: number; hurtT: number;
   trail: { x: number; y: number; t: number }[]; deathT: number;
@@ -51,6 +52,7 @@ export interface Player {
 export interface HeroDef {
   id: string; name: string; title: string; desc: string; skillName: string; skillDesc: string; skillCd: number;
   hp: number; armor: number; energy: number; speed: number; weapons: [string, string | null]; color: string;
+  price?: number; // 0 или нет — доступен сразу, иначе покупается в магазине лобби
 }
 
 export interface Pickup { x: number; y: number; vx: number; vy: number; type: 'coin' | 'energy' | 'heart' | 'armor'; val: number; t: number }
