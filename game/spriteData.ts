@@ -427,9 +427,9 @@ export const NPC_SPRITES: Record<string, SpriteSrc> = { elder, merchant, smith }
 
 // ---------- компаньоны (маленькие спутники героя) ----------
 export const COMPANION_SPRITES: Record<string, SpriteSrc> = {
-  wisp: { w: 0, frames: [['..yyy..', '.yWWWy.', 'yWWWWWy', '.yWWWy.', '..yyy..']], pal: { y: '#ffd23f', Y: '#ff9a2e', W: '#fff7c2', k: '#10101a' } },
-  golem: { w: 0, frames: [['.ggggg.', 'gGGGGGg', 'gGkGkGg', 'gGGGGGg', 'gGGGGGg', '.g...g.']], pal: { g: '#7a7a8e', G: '#b0b0c0', k: '#1d2233' } },
-  owl: { w: 0, frames: [['.oo.oo.', 'oYkoYko', 'oYYoYYo', 'ooooooo', '.ooooo.', '..o.o..']], pal: { o: '#a0643a', Y: '#ffe14a', k: '#1d1a14' } },
+  wisp: { w: 7, frames: [['..yyy..', '.yWWWy.', 'yWWWWWy', '.yWWWy.', '..yyy..']], pal: { y: '#ffd23f', Y: '#ff9a2e', W: '#fff7c2', k: '#10101a' } },
+  golem: { w: 7, frames: [['.ggggg.', 'gGGGGGg', 'gGkGkGg', 'gGGGGGg', 'gGGGGGg', '.g...g.']], pal: { g: '#7a7a8e', G: '#b0b0c0', k: '#1d2233' } },
+  owl: { w: 7, frames: [['.oo.oo.', 'oYkoYko', 'oYYoYYo', 'ooooooo', '.ooooo.', '..o.o..']], pal: { o: '#a0643a', Y: '#ffe14a', k: '#1d1a14' } },
 };
 
 export const HERO_SPRITES: Record<string, SpriteSrc> = { knight, rogue, wizard, engineer, paladin, hunter, berserker };
