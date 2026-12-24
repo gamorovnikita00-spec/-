@@ -3,6 +3,9 @@ import { SPR, T, THEMES, tinted, type Spr } from './sprites';
 import { WEAPON_BY_ID, RARITY_COLORS } from './weapons';
 import type { Bullet, Enemy } from './types';
 import { muted } from './audio';
+import { getSettings } from './settings';
+
+const fpsAcc = { t: 0, n: 0, v: 0 };
 
 const FONT = '"Press Start 2P", "Courier New", monospace';
 
@@ -42,8 +45,10 @@ function fillCircle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: nu
     ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1);
   }
 }
-function shadow(ctx: CanvasRenderingContext2D, x: number, y: number, w: number) {
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+function shadow(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, k = 1) {
+  if (k <= 0.02) return;
+  w *= 0.6 + 0.4 * k; // тень сжимается при падении
+  ctx.fillStyle = `rgba(0,0,0,${(0.28 * k).toFixed(3)})`;
   x = Math.round(x); y = Math.round(y);
   ctx.fillRect(x - w / 2 + 1, y - 1, w - 2, 1);
   ctx.fillRect(x - w / 2, y, w, 2);
@@ -199,7 +204,7 @@ export function drawGame(g: Game) {
   ctx.restore();
 
   // dynamic lighting: darkness with light holes (torches, player, portal, explosions)
-  {
+  if (getSettings().lighting) {
     const dc = getDarkCv(W, H);
     const dctx = dc.getContext('2d')!;
     dctx.globalCompositeOperation = 'source-over';
@@ -336,29 +341,56 @@ function drawPortal(g: Game, ctx: CanvasRenderingContext2D) {
   if (Math.random() < 0.3) g.parts.push({ x: p.x + (Math.random() - 0.5) * 20, y: p.y + 12, vx: 0, vy: -30, life: 0.8, max: 0.8, color: '#bdf2ff', size: 1, grav: 0, fric: 0.5, glow: true });
 }
 
+// beat походки 0..3 → кадр спрайта. У спрайтов разное число кадров (герои 3 или 4),
+// поэтому финальный кадр подбираем тут, а не в движке.
+function walkFrame(s: Spr, beat: number, blend: number): number {
+  if (blend <= 0.18) return 0;
+  const b = ((beat % 4) + 4) % 4;
+  if (s.frames.length >= 4) return [1, 3, 2, 3][b];
+  if (s.frames.length === 3) return [1, 0, 2, 0][b];
+  return 0;
+}
+
 function drawPlayer(ctx: CanvasRenderingContext2D, g: Game) {
   const p = g.player;
   const s = SPR['h_' + p.hero.id];
-  const step = Math.floor(p.walkT) % 4;
-  const frame = p.moving ? [1, 0, 2, 0][step] : 0;
-  const bob = p.moving && step % 2 === 1 ? -1 : 0;
-  const blink = p.invuln > 0 && !p.dash && Math.floor(g.time * 20) % 2 === 0;
+  const dead = g.state === 'dead';
   const bottom = p.y + 8;
-  shadow(ctx, p.x, bottom - 1, 12);
-  if (p.dash) { /* afterimages come from particles */ }
+  // тень гаснет и сжимается вместе с героем при смерти
+  shadow(ctx, p.x, bottom - 1, 12, dead ? 1 - Math.min(1, p.deathT / 1.2) : 1);
+
+  // рывок — полупрозрачные силуэты-призраки позади
+  for (const tr of p.trail) {
+    const a = Math.max(0, tr.t / 0.26) * 0.32;
+    drawSpr(ctx, s, 0, tr.x, tr.y + 8, { flip: p.face < 0, alpha: a, tint: '#7be6a0' });
+  }
+
+  let sx = p.scaleX; let sy = p.scaleY;
+  let bobY = p.bobY;
+  let baseAlpha = 1;
+  if (dead) {
+    const t = Math.min(1, p.deathT / 1.2);
+    sy *= 1 - 0.55 * t;     // прижимается к земле
+    sx *= 1 + 0.28 * t;     // и растекается в стороны
+    bobY += t * 8;          // опускается
+    baseAlpha = 1 - t * 0.85; // растворяется
+  }
+
   const flip = p.face < 0;
-  // draw weapon behind if aiming up
+  const frame = walkFrame(s, p.animFrame, p.walkBlend);
   const aimUp = Math.sin(p.aim) < -0.3;
   const weapon = () => drawHeldWeapons(ctx, g);
   if (aimUp) weapon();
-  drawSpr(ctx, s, frame, p.x, bottom + bob, { flip, alpha: blink ? 0.45 : 1, flash: p.flash > 0.12 });
-  if (!aimUp) weapon();
-  // dual indicator
+  const blink = p.invuln > 0 && !p.dash && Math.floor(g.time * 20) % 2 === 0;
+  const alpha = baseAlpha * (blink ? 0.45 : 1);
+  drawSpr(ctx, s, frame, p.x, bottom + bobY, { flip, alpha, flash: p.flash > 0.12, sx, sy });
+  if (!aimUp && !dead) weapon();
+  // dual / buff indicator
   if (p.dual > 0) glow(ctx, p.x, p.y, 16, '255,200,60', 0.25);
   if (p.buff > 0) glow(ctx, p.x, p.y, 16, '120,255,160', 0.25);
-  // charge
+  // заряд оружия
   const w = g.curWeapon();
-  if (w.def.charge > 0 && p.charge > 0) {
+  if (!dead && w.def.charge > 0 && p.charge > 0) {
     const frac = p.charge / w.def.charge;
     ctx.fillStyle = '#10101a'; ctx.fillRect(Math.round(p.x - 9), Math.round(p.y + 11), 18, 4);
     ctx.fillStyle = frac >= 1 ? '#ffffff' : '#ffc83d'; ctx.fillRect(Math.round(p.x - 8), Math.round(p.y + 12), Math.round(16 * frac), 2);
@@ -400,7 +432,7 @@ function drawHeldWeapons(ctx: CanvasRenderingContext2D, g: Game) {
     }
     const kick = idx === p.cur ? p.kick : 0;
     const hx = p.x + Math.cos(p.aim) * (3 - kick) + side * 0 + ox;
-    const hy = p.y + 2 + Math.sin(p.aim) * (2 - kick) + oy;
+    const hy = p.y + 2 + Math.sin(p.aim) * (2 - kick) + oy - p.bobY;
     drawWeapon(ctx, d.id, hx, hy - 1, ang, d.pivot);
   };
   draw(p.cur, 0);
@@ -426,7 +458,12 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
   let sx = def.scale || 1; let sy = def.scale || 1;
   let bob = 0;
   const moving = Math.abs(e.mx) + Math.abs(e.my) > 1;
-  if (s.frames.length === 3) { frame = moving ? [1, 0, 2, 0][Math.floor(e.anim * 8) % 4] : 0; bob = moving && Math.floor(e.anim * 8) % 2 ? -1 : 0; }
+  if (s.frames.length >= 4) {
+    // гуманоиды с циклом ходьбы: кадры от пройденного пути, а не от таймера
+    const beat = Math.floor(e.walkPhase * 2) % 4;
+    frame = walkFrame(s, beat, e.walkBlend);
+    bob = e.bobY;
+  } else if (s.frames.length === 3) { frame = moving ? [1, 0, 2, 0][Math.floor(e.anim * 8) % 4] : 0; bob = moving && Math.floor(e.anim * 8) % 2 ? -1 : 0; }
   else if (def.id === 'bat') { frame = Math.floor(e.anim * 14) % 2; bob = Math.sin(e.anim * 6) * 2 - 6; }
   else if (def.id === 'lich') { frame = Math.floor(e.anim * 3) % 2; }
   else if (def.ai === 'slime' || def.ai === 'slimeKing') {
@@ -439,13 +476,28 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
   } else if (moving) { bob = Math.floor(e.anim * 10) % 2 ? -1 : 0; }
   else if (def.id !== 'turret') bob = Math.sin(e.anim * 3) > 0.7 ? -1 : 0;
   if (e.warn > 0 && Math.floor(g.time * 24) % 2 === 0) bob -= 1;
+
+  // появление: резкий «выскок» с лёгким перелётом
+  if (e.bornT < 1) {
+    const t = e.bornT;
+    const pop = t < 0.6 ? 0.3 + 1.2 * (t / 0.6) : 1.5 - 0.5 * ((t - 0.6) / 0.4);
+    sx *= pop; sy *= pop;
+  }
+  // смерть: схлопывание в пол и растворение
+  let dieA = 1;
+  if (e.dead && e.dying > 0) {
+    const dur = def.boss ? 0.5 : 0.34;
+    const t = 1 - Math.max(0, e.dying) / dur;
+    sx *= 1 + 0.35 * t; sy *= 1 - 0.62 * t; dieA = 1 - t;
+  }
+
   const z = e.z;
   const flip = e.face < 0 && def.id !== 'turret';
-  const alpha = e.alpha;
+  const alpha = e.alpha * dieA;
   const bx = e.x; const by = bottom + bob - z;
   // elite outline
   if (e.elite) {
-    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawSpr(ctx, s, frame, bx + ox, by + oy, { flip, tint: '#ffd23f', alpha: 0.9, sx, sy });
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawSpr(ctx, s, frame, bx + ox, by + oy, { flip, tint: '#ffd23f', alpha: 0.9 * dieA, sx, sy });
   }
   const holdFirst = def.held && Math.sin(e.aim) < -0.3;
   const drawHeld = () => {
@@ -456,10 +508,10 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
     const pv: [number, number] = key === 'bow' ? [1, 7] : key === 'staff' ? [3, 2] : [2, 1];
     drawWeapon(ctx, key, e.x + Math.cos(e.aim) * 3, by - 7 + Math.sin(e.aim) * 2, ang, pv, { flash: e.flash > 0 });
   };
-  if (holdFirst) drawHeld();
+  if (holdFirst && dieA > 0.2) drawHeld();
   drawSpr(ctx, s, frame, bx, by, { flip, alpha, flash: e.flash > 0 || (e.st === 'fuse' && Math.floor(g.time * 14) % 2 === 0), sx, sy });
-  if (e.slow > 0) drawSpr(ctx, s, frame, bx, by, { flip, tint: '#7fdcff', alpha: 0.4, sx, sy });
-  if (!holdFirst) drawHeld();
+  if (e.slow > 0) drawSpr(ctx, s, frame, bx, by, { flip, tint: '#7fdcff', alpha: 0.4 * dieA, sx, sy });
+  if (!holdFirst && dieA > 0.2) drawHeld();
   // turret barrel
   if (def.id === 'turret') {
     ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y - 1)); ctx.rotate(e.aim);
@@ -680,7 +732,7 @@ function drawUI(g: Game, camX: number, camY: number) {
     txt(c, t.text, toX(t.x), toY(t.y), Math.round(fs * t.size * 0.9), t.color, 'center');
   }
   c.globalAlpha = 1;
-  if (g.prompt && g.state === 'playing') txt(c, g.prompt.text, toX(g.prompt.x), toY(g.prompt.y), fs, g.prompt.color, 'center');
+  if (g.prompt && g.state === 'playing' && getSettings().hints) txt(c, g.prompt.text, toX(g.prompt.x), toY(g.prompt.y), fs, g.prompt.color, 'center');
 
   // HUD: bars
   const bx = 8 * S; let by = 8 * S;
@@ -724,7 +776,13 @@ function drawUI(g: Game, camX: number, camY: number) {
 
   // minimap
   drawMinimap(g, c, w, S);
-  drawObjective(g, c, w, h, S, camX, camY);
+  if (getSettings().arrow) drawObjective(g, c, w, h, S, camX, camY);
+  if (getSettings().fps) {
+    const now = performance.now();
+    fpsAcc.n++;
+    if (now - fpsAcc.t >= 500) { fpsAcc.v = Math.round((fpsAcc.n * 1000) / (now - fpsAcc.t)); fpsAcc.n = 0; fpsAcc.t = now; }
+    txt(c, `FPS ${fpsAcc.v}`, 8 * S, h - 8 * S, Math.round(fs * 0.7), '#9fd8ff', 'left');
+  }
 
   // boss bar
   const boss = g.enemies.find((e) => e.def.boss && !e.dead);

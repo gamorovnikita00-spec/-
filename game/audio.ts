@@ -1,6 +1,11 @@
+import { getSettings } from './settings';
+
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
+let sfxBus: GainNode | null = null;
 export let muted = false;
+let sfxVol = 0.8;
+let musicVol = 0.6;
 let noiseBuf: AudioBuffer | null = null;
 const lastPlay: Record<string, number> = {};
 
@@ -9,16 +14,32 @@ export function setMuted(m: boolean) {
   if (master) master.gain.value = m ? 0 : 0.35;
 }
 
+// громкость эффектов и музыки раздельная — ползунки в настройках
+export function setSfxVolume(v: number) {
+  sfxVol = Math.max(0, Math.min(1, v));
+  if (sfxBus) sfxBus.gain.value = sfxVol;
+}
+
+export function setMusicVolume(v: number) {
+  musicVol = Math.max(0, Math.min(1, v));
+  if (musicBus) musicBus.gain.value = 0.5 * musicVol;
+}
+
 export function initAudio() {
   if (ac) {
     if (ac.state === 'suspended') ac.resume();
     return;
   }
+  const st = getSettings();
+  muted = st.muted; sfxVol = st.sfxVol; musicVol = st.musicVol;
   try {
     ac = new (window.AudioContext || (window as any).webkitAudioContext)();
     master = ac.createGain();
     master.gain.value = muted ? 0 : 0.35;
     master.connect(ac.destination);
+    sfxBus = ac.createGain();
+    sfxBus.gain.value = sfxVol;
+    sfxBus.connect(master);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -38,7 +59,7 @@ function tone(f0: number, f1: number, dur: number, type: OscillatorType, vol: nu
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g);
-  g.connect(master);
+  g.connect(sfxBus || master);
   o.start(t);
   o.stop(t + dur + 0.02);
 }
@@ -57,7 +78,7 @@ function noise(dur: number, vol: number, f0: number, f1: number, type: BiquadFil
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   s.connect(f);
   f.connect(g);
-  g.connect(master);
+  g.connect(sfxBus || master);
   s.start(t);
   s.stop(t + dur + 0.02);
 }
@@ -77,7 +98,7 @@ function ensureMusicBus() {
   if (!ac || !master) return null;
   if (!musicBus) {
     musicBus = ac.createGain();
-    musicBus.gain.value = 0.5;
+    musicBus.gain.value = 0.5 * musicVol;
     musicBus.connect(master);
   }
   return musicBus;
