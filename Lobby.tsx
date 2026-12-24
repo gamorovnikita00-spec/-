@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { HEROES } from './game/heroes';
 import { WEAPONS, RARITY_COLORS, RARITY_NAMES } from './game/weapons';
-import { LobbyScene, type Spot } from './game/lobby';
+import { LobbyScene, LOBBY_LABELS, type Spot } from './game/lobby';
 import { sfx } from './game/audio';
 import { COMPANIONS } from './game/companions';
 import {
@@ -26,6 +26,9 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu }: {
   const [near, setNear] = useState<Spot['id'] | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
+  // подписи поверх канваса: позиции обновляются напрямую в DOM, без перерисовки React
+  const promptRef = useRef<HTMLDivElement>(null);
+  const labelRefs = useRef<HTMLDivElement[]>([]);
 
   useEffect(() => {
     const cv = cvRef.current;
@@ -36,6 +39,20 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu }: {
         else { sfx('click', 0.6); setDialog(id); setNote(null); }
       },
       onNear: (id) => setNear(id),
+      onFrame: (f) => {
+        const p = promptRef.current;
+        if (p) {
+          if (f.prompt) {
+            if (p.textContent !== f.prompt.text) p.textContent = f.prompt.text;
+            p.style.display = 'block';
+            p.style.transform = `translate(${Math.round(f.prompt.x)}px, ${Math.round(f.prompt.y)}px) translate(-50%, 0)`;
+          } else p.style.display = 'none';
+        }
+        f.labels.forEach((l, i) => {
+          const el = labelRefs.current[i];
+          if (el) el.style.transform = `translate(${Math.round(l.x)}px, ${Math.round(l.y)}px) translate(-50%, -100%)`;
+        });
+      },
     }, meta.loadout.hero, meta.loadout.companion);
     scene.start();
     sceneRef.current = scene;
@@ -70,6 +87,16 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu }: {
     <div className="relative h-full w-full overflow-hidden bg-[#0b0814]">
       {/* сцена сама подгоняет размер канваса под окно и масштаб пикселей, как в подземелье */}
       <canvas ref={cvRef} className="pixelated absolute left-0 top-0" />
+      {/* подсказка и подписи: HTML, размер в экранных пикселях, а не в пикселях мира */}
+      <div ref={promptRef} className="pointer-events-none absolute left-0 top-0 hidden whitespace-nowrap border-2 border-[#ffc83d] bg-[#14172a] px-2 py-1 text-[9px] text-[#fff7c2]" style={{ fontFamily: '"Press Start 2P", monospace' }} />
+      {LOBBY_LABELS.map((l, i) => (
+        <div
+          key={l.text}
+          ref={(el) => { if (el) labelRefs.current[i] = el; }}
+          className="pointer-events-none absolute left-0 top-0 whitespace-nowrap text-[9px]"
+          style={{ color: l.color, fontFamily: '"Press Start 2P", monospace', textShadow: '2px 2px 0 #000' }}
+        >{l.text}</div>
+      ))}
 
       {/* верхняя панель: кошельки и кнопка выхода */}
       <div className="absolute left-3 right-3 top-3 z-10 flex items-start justify-between gap-2">
