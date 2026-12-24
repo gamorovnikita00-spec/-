@@ -185,6 +185,7 @@ export function runAI(g: Game, e: Enemy, dt: number, spd: number) {
     }
     case 'slimeKing': bossSlime(g, e, dt, dist, sp); break;
     case 'lich': bossLich(g, e, dt, dist, sp); break;
+    case 'finalBoss': bossFinal(g, e, dt, dist, sp); break;
     case 'boneKing': bossBone(g, e, dt, dist, sp); break;
     case 'ogreTyrant': bossCharge(g, e, dt, dist, sp); break;
   }
@@ -329,6 +330,138 @@ function bossCharge(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
     case 'stun':
       e.mx = 0; e.my = 0; e.warn = 0.4; e.invuln = false;
       if (e.stT <= 0) { e.st = 'idle'; e.cd = 2.4; e.warn = 0; }
+      break;
+  }
+}
+
+// Финальный босс, три фазы по здоровью: выше 66% — фаза 1, выше 33% — фаза 2, ниже — фаза 3.
+// Атаки: прицельный залп, огненное кольцо (вращается), метеоры (метки на полу и взрывы),
+// огненный таран (оставляет огненный след и оглушён у стены).
+const FINAL_SEQ: Record<number, string[]> = {
+  1: ['aim', 'ring'],
+  2: ['meteor', 'ring', 'aim'],
+  3: ['dash', 'meteor', 'ring', 'aim'],
+};
+const FINAL_TIME: Record<string, number> = { aim: 1.3, ring: 2.6, meteor: 3.0 };
+
+// взрыв метеора: круг огня от точки удара и урон, если игрок стоит рядом
+function finalImpact(g: Game, e: Enemy, x: number, y: number, phase: number) {
+  const origin = { x, y } as Enemy;
+  g.ring(origin, phase === 3 ? 14 : 10, 75, 'fireball', Math.random() * TAU);
+  g.fxs.push({ type: 'blast', x, y, r: 34, t: 0, max: 0.4 });
+  g.shake(4); sfx('explode', 0.5);
+  if (Math.hypot(g.player.x - x, g.player.y - y) < 26) g.hurtPlayer(e.def.contact, x, y);
+}
+
+function bossFinal(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
+  const frac = e.hp / e.maxHp;
+  const phase = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
+  const ang = Math.atan2(g.player.y - e.y, g.player.x - e.x);
+  e.z = 6 + Math.sin(e.t * 2) * 3;
+
+  // отложенные метеоры: считаем время и взрываем по расписанию
+  for (let i = e.pend.length - 1; i >= 0; i--) {
+    const m = e.pend[i];
+    m.t -= dt;
+    if (m.t <= 0) { finalImpact(g, e, m.x, m.y, e.phase); e.pend.splice(i, 1); }
+  }
+
+  // переход между фазами: короткая неуязвимость и рёв
+  if (phase !== e.phase && e.st !== 'phase') {
+    e.phase = phase; e.st = 'phase'; e.stT = 1.4; e.mx = 0; e.my = 0;
+    g.shake(8); sfx('boss'); g.pfx(e.x, e.y, 30, '#ff7a2a', 120, 0.6, 2, 0, true);
+  }
+
+  switch (e.st) {
+    case 'phase':
+      e.invuln = true; e.warn = 0.3; e.mx = 0; e.my = 0; e.alpha = 1;
+      if (e.stT <= 0) { e.invuln = false; e.warn = 0; e.st = 'idle'; e.stT = 0.6; e.n = 0; }
+      break;
+
+    case 'idle':
+      e.invuln = false; e.alpha = 1; e.warn = 0;
+      if (dist < 110) { e.mx = -Math.cos(ang) * sp; e.my = -Math.sin(ang) * sp; }
+      else if (dist > 170) { e.mx = Math.cos(ang) * sp; e.my = Math.sin(ang) * sp; }
+      else { e.mx = -Math.sin(ang) * sp * 0.6; e.my = Math.cos(ang) * sp * 0.6; }
+      if (e.stT <= 0) {
+        const seq = FINAL_SEQ[e.phase];
+        const next = seq[e.n % seq.length]; e.n++;
+        e.cd2 = 0; e.tx = 0; e.warn = 0.4; e.mx = 0; e.my = 0;
+        e.st = next;
+        if (next === 'meteor') {
+          // три метки под игроком, каждая взрывается в своё время
+          const times = [0.9, 1.6, 2.3];
+          for (let k = 0; k < (e.phase === 3 ? 3 : 2); k++) {
+            const x = g.player.x + (Math.random() - 0.5) * 50;
+            const y = g.player.y + (Math.random() - 0.5) * 50;
+            e.pend.push({ x, y, t: times[k] });
+            g.fxs.push({ type: 'ring', x, y, r0: 34, r1: 4, t: 0, max: times[k], color: '#ff7a2a' });
+          }
+        }
+        e.stT = next === 'dash' ? 0 : FINAL_TIME[next] ?? 1.2;
+      }
+      break;
+
+    case 'aim':
+      e.mx = 0; e.my = 0; e.warn = e.stT < 0.5 ? 0.6 : 0.3;
+      if (e.cd2 <= 0 && e.stT < 0.5) {
+        e.cd2 = 1;
+        const n = e.phase === 1 ? 5 : 7;
+        for (let i = 0; i < n; i++) g.eshoot(e, ang + (i - (n - 1) / 2) * 0.18, 130, 'fireball');
+        sfx('magic', 0.7);
+      }
+      if (e.stT <= 0) { e.st = 'idle'; e.stT = 0.8; }
+      break;
+
+    case 'ring': {
+      e.mx = 0; e.my = 0; e.warn = 0;
+      const every = e.phase === 1 ? 0.5 : e.phase === 2 ? 0.4 : 0.3;
+      if (e.cd2 <= 0 && e.stT > 0.2) {
+        e.cd2 = every; e.tx += 0.23;
+        g.ring(e, e.phase === 1 ? 12 : 16, 90, 'fireball', e.tx);
+        sfx('shoot2', 0.4);
+      }
+      if (e.stT <= 0) { e.st = 'idle'; e.stT = 0.8; }
+      break;
+    }
+
+    case 'meteor':
+      e.mx = 0; e.my = 0; e.warn = 0;
+      if (e.stT <= 0 && e.pend.length === 0) { e.st = 'idle'; e.stT = 0.8; }
+      else if (e.stT <= 0) e.stT = 0.2; // ждём, пока упадут последние метеоры
+      break;
+
+    case 'dash':
+      // замах: стоит и мигает, потом рывок в сторону игрока
+      e.mx = 0; e.my = 0; e.warn = 0.5;
+      if (e.stT <= 0) {
+        e.st = 'wind'; e.stT = 0.7;
+      }
+      break;
+
+    case 'wind':
+      e.mx = 0; e.my = 0; e.warn = 0.5;
+      if (e.stT <= 0) {
+        e.st = 'charge'; e.stT = 0.7; e.cd2 = 0;
+        e.tx = Math.cos(ang); e.ty = Math.sin(ang);
+        g.shake(4); sfx('slam', 0.7);
+      }
+      break;
+
+    case 'charge':
+      e.mx = e.tx * 360; e.my = e.ty * 360; e.warn = 0;
+      // огненный след: огоньки позади, пока босс мчится
+      if (e.cd2 <= 0) { e.cd2 = 0.08; g.eshoot(e, ang + Math.PI + (Math.random() - 0.5) * 0.6, 40, 'fireball'); }
+      if (g.boxBlocked(e.x + e.tx * 14, e.y + e.ty * 14, 7)) {
+        e.st = 'stun'; e.stT = 1.2; e.mx = 0; e.my = 0;
+        g.ring(e, 16, 100, 'fireball', Math.random() * TAU);
+        g.shake(8); sfx('explode', 0.6);
+      } else if (e.stT <= 0) { e.st = 'idle'; e.stT = 0.8; }
+      break;
+
+    case 'stun':
+      e.mx = 0; e.my = 0; e.warn = 0.4;
+      if (e.stT <= 0) { e.st = 'idle'; e.stT = 0.8; e.warn = 0; }
       break;
   }
 }

@@ -23,7 +23,9 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const rndi = (a: number, b: number) => Math.floor(rnd(a, b + 1));
 // боссы идут по кругу: по одному на этаж, после четвёртого снова с начала
 const BOSS_ORDER = ['slimeKing', 'lich', 'boneKing', 'ogreTyrant'];
+// на последнем этаже (WIN_FLOOR) ждёт финальный босс
 const ENEMY_COLORS: Record<string, string> = {
+  finalBoss: '#ff7a2a',
   goblinBrute: '#74c452', bloodBat: '#b0203a', frostMage: '#7fdcff', boneArcher: '#f0ebdc', boarTusker: '#a0703a', ogreGuard: '#8a6a3a', boneKing: '#f0ebdc', ogreTyrant: '#8a5a2a',
   goblin: '#74c452', archer: '#74c452', slime: '#5fd36b', slimeS: '#5fd36b', bat: '#8a45b8', skeleton: '#f0ebdc', bomber: '#4b5070',
   boar: '#9a6440', mage: '#8a1f3d', turret: '#8791ad', ogre: '#8fa05c', slimeKing: '#5fd36b', lich: '#5a36a0',
@@ -1272,7 +1274,7 @@ export class Game {
     r.wave++;
     sfx('spawn');
     if (r.type === 'boss') {
-      const id = BOSS_ORDER[(this.floor - 1) % BOSS_ORDER.length];
+      const id = this.floor >= WIN_FLOOR ? 'finalBoss' : BOSS_ORDER[(this.floor - 1) % BOSS_ORDER.length];
       const b = this.spawnEnemy(id, (r.x + r.w / 2) * T, (r.y + r.h / 2 - 3) * T, r.id);
       b.spawn = 1.2;
       this.boss = b;
@@ -1307,7 +1309,7 @@ export class Game {
       id: this.nextId++, def, x, y, vx: 0, vy: 0, mx: 0, my: 0, hp, maxHp: hp, r: def.r, t: Math.random() * 2, st: 'idle', stT: 0.5 + Math.random(),
       cd: 1 + Math.random(), cd2: 0, face: 1, flash: 0, burn: 0, burnT: 0, slow: 0, elite: false, spawn: 0, anim: Math.random() * 5, aim: 0, warn: 0,
       z: 0, alpha: 1, room, dead: false, contactCd: 0.5, n: 0, tx: x, ty: y, invuln: false, squash: 0, seed: Math.random() * 100,
-      stuckT: 0, steerT: 0, steerA: 0, jam: 0, walkPhase: Math.random() * 4, walkBlend: 0, bobY: 0, dying: 0, bornT: 0,
+      stuckT: 0, steerT: 0, steerA: 0, jam: 0, phase: 1, pend: [], walkPhase: Math.random() * 4, walkBlend: 0, bobY: 0, dying: 0, bornT: 0,
     };
     this.enemies.push(e);
     return e;

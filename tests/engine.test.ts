@@ -295,4 +295,22 @@ for (const floor of [2, 3]) {
   room.state = 'cleared';
 }
 import { done } from './stub';
+// 9) финальный босс на последнем этаже: три фазы, переход даёт короткую неуязвимость
+{
+  g.loadFloor(6); g.state = 'playing'; g.perkDelay = -1;
+  const br = g.level.rooms.find((r) => r.type === 'boss')!;
+  g.player.x = (br.x + br.w / 2) * T; g.player.y = (br.y + br.h / 2) * T + 40;
+  for (let i = 0; i < 300 && !g.boss; i++) tick(1);
+  const fb = g.boss!;
+  check('floor 6 boss is the final boss', fb && fb.def.id === 'finalBoss', { id: fb && fb.def.id });
+  fb.spawn = 0; tick(30);
+  check('starts in phase 1', fb.phase === 1 && fb.st !== 'phase');
+  fb.hp = fb.maxHp * 0.6; tick(2);
+  check('below 66% -> phase 2 with a pause', fb.phase === 2 && fb.st === 'phase' && fb.invuln === true, { phase: fb.phase, st: fb.st });
+  tick(120);
+  check('pause ends, boss attacks again', fb.st !== 'phase' && fb.invuln === false, { st: fb.st });
+  fb.hp = fb.maxHp * 0.2; tick(2);
+  check('below 33% -> phase 3', fb.phase === 3 && fb.st === 'phase');
+}
+
 done('engine');
