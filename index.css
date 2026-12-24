@@ -90,3 +90,7 @@ canvas { display: block; }
 .settings-row { display: grid; grid-template-columns: 1fr minmax(120px, 1.1fr) 56px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 2px dashed #2a2f55; }
 .settings-row:last-child { border-bottom: 0; }
 @media (max-width: 640px) { .settings-row { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- лобби ---------- */
+.bubble { background: #0a0b16; border: 3px solid #5b6396; padding: 8px 10px; min-height: 72px; }
+.wallet { border-color: #ffc83d; }

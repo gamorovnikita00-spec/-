@@ -9,7 +9,7 @@ import { sfx, initAudio, setMusic, musicTick } from './audio';
 import { getSettings } from './settings';
 import type { Bullet, Chest, Enemy, Fx, FloatText, HeroDef, Particle, Pickup, Player, Prop, Turret, WeaponDrop } from './types';
 
-export interface Stats { kills: number; coins: number; time: number; floor: number; hero: string; best: number; streak: number }
+export interface Stats { kills: number; coins: number; time: number; floor: number; hero: string; best: number; streak: number; killsBy: Record<string, number> }
 export interface Callbacks {
   onDead: (s: Stats) => void;
   onWin: (s: Stats) => void;
@@ -44,6 +44,7 @@ export class Game {
   propMap = new Map<number, Prop>();
   cam = { x: 0, y: 0 }; shakeT = 0; time = 0; hitstop = 0;
   stats = { kills: 0, coins: 0, time: 0 };
+  killsBy: Record<string, number> = {};
   boss: Enemy | null = null;
   portal: { x: number; y: number; t: number } | null = null;
   fade = 1; fadeDir = -1; pendingFloor = false;
@@ -84,7 +85,7 @@ export class Game {
       aim: 0, face: 1, walkT: 0, moving: false, invuln: 0, armorT: 0, armorTick: 0, flash: 0,
       walkPhase: 0, walkBlend: 0, idleT: 0, turnT: 0, stepParity: 0,
       bobY: 0, scaleX: 1, scaleY: 1, animFrame: 0, squashT: 0, hurtT: 0, trail: [], deathT: 0,
-      skillCd: 0, dual: 0, buff: 0, dash: null, charge: 0, spin: 0, swing: null, kick: 0, coins: 0, queue: [],
+      skillCd: 0, rageT: 0, dual: 0, buff: 0, dash: null, charge: 0, spin: 0, swing: null, kick: 0, coins: 0, queue: [],
       mods: { dmg: 1, rate: 1, crit: 0, speed: 1, pierce: 0, vamp: 0, magnet: 1, armorRegen: 1 }, clickT: 0,
     };
   }
@@ -590,13 +591,14 @@ export class Game {
     // safety net: never stay inside a blocked tile (closed door, prop, wall) — it would eat every shot at the muzzle
     if (this.boxBlocked(p.x, p.y, 3)) { const f = this.freeNear(p.x, p.y, 3); p.x = f.x; p.y = f.y; }
     const ax = this.axis();
-    const sp = p.hero.speed * p.mods.speed;
+    const sp = p.hero.speed * p.mods.speed * (p.hero.id === 'hunter' && p.buff > 0 ? 1.2 : 1);
     p.invuln = Math.max(0, p.invuln - dt);
     p.flash = Math.max(0, p.flash - dt);
     p.kick = Math.max(0, p.kick - dt * 30);
     p.skillCd = Math.max(0, p.skillCd - dt);
     p.dual = Math.max(0, p.dual - dt);
     p.buff = Math.max(0, p.buff - dt);
+    if (p.rageT > 0) { p.rageT -= dt; if (p.rageT <= 0) { p.rageT = 0; p.mods.dmg /= 1.6; } }
     p.clickT = Math.max(0, p.clickT - dt);
 
     if (p.dash) {
@@ -1015,6 +1017,22 @@ export class Game {
       p.buff = 4;
       sfx('dash');
       this.text(p.x, p.y - 16, 'ЯРОСТЬ!', '#7be6a0');
+    } else if (id === 'paladin') {
+      p.invuln = Math.max(p.invuln, 2.5);
+      p.hp = Math.min(p.maxHp, p.hp + 1);
+      this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 6, r1: 40, t: 0, max: 0.5, color: '#ffe36b' });
+      this.text(p.x, p.y - 16, 'ЩИТ!', '#ffe36b');
+      this.pfx(p.x, p.y, 16, '#ffe36b', 70, 0.5, 2, 0, true);
+    } else if (id === 'hunter') {
+      p.buff = 8;
+      this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 4, r1: 26, t: 0, max: 0.35, color: '#b07a4a' });
+      this.text(p.x, p.y - 16, 'АЗАРТ!', '#e8b070');
+    } else if (id === 'berserker') {
+      if (p.rageT <= 0) p.mods.dmg *= 1.6;
+      p.rageT = 6;
+      this.shake(3);
+      this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 6, r1: 36, t: 0, max: 0.4, color: '#ff4a4a' });
+      this.text(p.x, p.y - 16, 'ЯРОСТЬ!', '#ff6a5a');
     } else if (id === 'wizard') {
       sfx('nova');
       this.shake(5);
@@ -1297,7 +1315,7 @@ export class Game {
   }
 
   statsNow(): Stats {
-    return { kills: this.stats.kills, coins: this.player.coins, time: this.stats.time, floor: this.floor, hero: this.player.hero.name, best: this.bestFloor, streak: this.bestStreak };
+    return { kills: this.stats.kills, coins: this.player.coins, time: this.stats.time, floor: this.floor, hero: this.player.hero.name, best: this.bestFloor, streak: this.bestStreak, killsBy: { ...this.killsBy } };
   }
 
   // ------------------------------------------------------------ enemies
@@ -1443,6 +1461,7 @@ export class Game {
     e.squash = 1;
     const col = ENEMY_COLORS[e.def.id] || '#fff';
     this.stats.kills++;
+    this.killsBy[e.def.id] = (this.killsBy[e.def.id] || 0) + 1;
     const big = e.def.boss ? 3 : 1;
     this.pfx(e.x, e.y - 2, 16 * big, col, 110, 0.6, 2, 150);
     this.pfx(e.x, e.y - 2, 8 * big, '#ffffff', 80, 0.25, 1, 0, true);

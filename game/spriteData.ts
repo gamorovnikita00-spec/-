@@ -356,11 +356,76 @@ export const WEAPON_SPRITES: Record<string, SpriteSrc> = {
   ]),
   club: wsrc(['wwwwwwwwWWW', 'wwwwwwwwWWWW', 'WWWWWWWWWWW']),
   bone: wsrc(['e..........e', 'eeeeeeeeeeee', 'e..........e']),
+  // ---- новые оружия ----
+  shuriken: wsrc([
+    '....l....', '...lhl...', '..lhhhl..', 'lllhhhlll', '..lhhhl..', '...lhl...', '....l....',
+  ]),
+  flail: wsrc([
+    'wwwwwwWWW.......', 'wwwwwwWW..l.....', '.........l.l....', '..........l.....', '..........mmm...', '.........mkkkm..', '..........mmm...',
+  ]),
+  harpoon: wsrc([
+    '...........ll.', 'wwwwwwwwwwwwlhhhl', 'WWWWWWWWWWWWlhhhhhl', 'wwwwwwwwwwwwlhhhl', '...........ll.',
+  ]),
+  icesword: wsrc([
+    'ddddyyeeeeeeeeeeeeeeeeeeee', 'ddddyyccccccccccccccccccccc', '.....y......................',
+  ]),
 };
 // bone uses a different palette (bone colour)
 WEAPON_SPRITES.bone.pal = { ...WP, e: '#f0ebdc' };
+// рецветы старых спрайтов: огненный лук и лавовый молот
+WEAPON_SPRITES.firebow = { ...WEAPON_SPRITES.bow, pal: { ...WP, w: '#ff7a2a', W: '#a83a10', e: '#ffe08a' } };
+WEAPON_SPRITES.lavahammer = { ...WEAPON_SPRITES.hammer, pal: { ...WP, m: '#8a2a0c', l: '#ff8a2a', w: '#4a3026', W: '#2a1a12' } };
 
-export const HERO_SPRITES: Record<string, SpriteSrc> = { knight, rogue, wizard, engineer };
+
+
+// ---------- новые бойцы (магазин) ----------
+const paladin = humanoid(
+  [
+    '.....hhh', '....hhhh', '...hhhhh', '...hkkkk', '...hsksk', '...hssss',
+    '...wwwww', '..wwgwww', '.bbwgwwbb', '.bbbbbbbb', '.bbbbbbbb', '..bbbbbb',
+  ],
+  { h: '#ffd23f', k: '#1d2233', s: '#f1c398', w: '#f4f7ff', g: '#ffc83d', b: '#4a6fd6', p: '#48526e', q: '#363e55', f: '#262b3d' },
+);
+const hunter = humanoid(
+  [
+    '.....rF.', '....tttt', '..TTTTTT', '...tsss.', '...tsks.', '...tsss.',
+    '...llll.', '..lLLLl.', '.lLLLLLl', '.dLLLLLd', '.dLLLLLd', '..dddddd',
+  ],
+  { r: '#e0463f', F: '#ffffff', t: '#7a4a22', T: '#4d2e14', s: '#f0c08c', k: '#1d1a14', l: '#3c8657', L: '#285a3b', d: '#7a5530', p: '#2d3140', q: '#202330', f: '#14161c' },
+);
+const berserker = humanoid(
+  [
+    'h......h', 'hR....Rh', '.RRRRRR.', '.RkkkkR.', '..sesse.', '..snnns.',
+    '..aaaaa.', '.aaAaAaa', '.aaaaaaa', '.AaaaaaA', '..AAAAA.', '...AAA..',
+  ],
+  { h: '#f0ebdc', R: '#8f2424', k: '#1a0c0c', s: '#e0a070', e: '#ff4a4a', n: '#8a8a9a', a: '#6d1f1f', A: '#3a1010', p: '#2d3140', q: '#202330', f: '#14161c' },
+);
+
+// ---------- NPC лобби ----------
+const elder = humanoid(
+  [
+    '..wwww..', '.wwwwwww', '.wsksksw', '.wsssssw', '..wwwww.', '..WWWWW.',
+    '.pppppp.', 'pPpgpppp', 'pppppppp', 'PPpppppP', 'PPPPPPPP', '.PPPPPP.',
+  ],
+  { w: '#e8e8f0', W: '#b0b0c0', s: '#f1c398', k: '#1d2233', p: '#7a4fb0', P: '#4b2e7a', g: '#ffc83d', q: '#363e55', f: '#262b3d' },
+);
+const merchant = humanoid(
+  [
+    '..yyyy..', '.yyyyyyy', '.ysksksy', '.yssssy.', '..hhhh..', '..GGGG..',
+    '.GgggggG', '.GgaaaaG', '.Ggaaagg', '.gggggggg', '.ggggggg.', '..gggggg',
+  ],
+  { y: '#ffd23f', h: '#8a5a2b', s: '#f1c398', k: '#1d2233', g: '#3c8657', G: '#285a3b', a: '#ffffff', p: '#2d3140', q: '#202330', f: '#14161c' },
+);
+const smith = humanoid(
+  [
+    '..dddd..', '.dddddd.', '.dsksds.', '.dssssd.', '..bbbb..', '..BBBB..',
+    '.BBBBBBB', '.bBBBBBb', '.BBbBBbb', '.BBBBBBB', '.BBBBBBB', '..BBBBBB',
+  ],
+  { d: '#3a2a22', s: '#e0a070', k: '#1d1a14', b: '#8a5a2b', B: '#5c3a1c', p: '#2d3140', q: '#202330', f: '#14161c' },
+);
+export const NPC_SPRITES: Record<string, SpriteSrc> = { elder, merchant, smith };
+
+export const HERO_SPRITES: Record<string, SpriteSrc> = { knight, rogue, wizard, engineer, paladin, hunter, berserker };
 export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich };
 export const PROP_SPRITES: Record<string, SpriteSrc> = {
   crate, barrel, pillar, heart,

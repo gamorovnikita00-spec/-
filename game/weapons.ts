@@ -91,6 +91,13 @@ export const WEAPONS: WeaponDef[] = [
   W({ id: 'railgun', name: 'Рельсотрон', desc: 'Заряд — и луч прошивает комнату', rarity: 4, kind: 'gun', mode: 'beam', dmg: 130, rate: 1.6, cost: 14, charge: 0.9, reach: 420, pierce: 99, style: 'rail', shake: 6, pivot: [4, 2], muzzle: 18, recoil: 7, sfx: 'rail' }),
   W({ id: 'void', name: 'Бездна', desc: 'Чёрная дыра притягивает и рвёт', rarity: 4, kind: 'magic', mode: 'bullet', dmg: 6, rate: 0.7, cost: 14, speed: 60, life: 2.4, style: 'void', pierce: 99, pull: 70, blast: 56, r: 7, shake: 3, pivot: [3, 2], muzzle: 12, sfx: 'void' }),
   W({ id: 'flamesword', name: 'Пламенный клинок', desc: 'Взмах и огненная волна', rarity: 4, kind: 'melee', mode: 'melee', dmg: 22, rate: 2.4, cost: 0, arc: 135, reach: 36, wave: true, burn: 3, knock: 90, pivot: [3, 2], muzzle: 0, sfx: 'swing' }),
+  // ---- новые: покупаются в магазине лобби, но падают и из сундуков ----
+  W({ id: 'shuriken', name: 'Сюрикен', desc: 'Рикошетит от стен трижды', rarity: 1, kind: 'gun', mode: 'bullet', dmg: 5, rate: 7, cost: 0.5, spread: 4, speed: 250, life: 0.9, style: 'ricochet', bounce: 3, r: 2.5, pivot: [4, 3], muzzle: 4 }),
+  W({ id: 'flail', name: 'Кистень', desc: 'Широкий размах цепом, 150°', rarity: 1, kind: 'melee', mode: 'melee', dmg: 13, rate: 1.9, cost: 0, arc: 150, reach: 38, knock: 130, pivot: [2, 1], muzzle: 0, sfx: 'swing' }),
+  W({ id: 'harpoon', name: 'Гарпун', desc: 'Прошивает двух врагов насквозь', rarity: 2, kind: 'gun', mode: 'bullet', dmg: 16, rate: 1.4, cost: 2, speed: 300, life: 0.9, style: 'arrow', pierce: 2, knock: 80, pivot: [4, 2], muzzle: 13, recoil: 2 }),
+  W({ id: 'firebow', name: 'Огненный лук', desc: 'Стрелы поджигают цель', rarity: 2, kind: 'bow', mode: 'bullet', dmg: 15, rate: 2.2, cost: 1.5, charge: 0.6, speed: 240, life: 1.1, style: 'arrow', pierce: 1, burn: 3, r: 2, pivot: [1, 7], muzzle: 6, recoil: 0, sfx: 'bow' }),
+  W({ id: 'icesword', name: 'Ледяной клинок', desc: 'Замораживает всех, кого задел', rarity: 3, kind: 'melee', mode: 'melee', dmg: 20, rate: 2.8, cost: 0, arc: 120, reach: 34, slow: 1.8, knock: 80, pivot: [4, 1], muzzle: 0, sfx: 'swing' }),
+  W({ id: 'lavahammer', name: 'Лавовый молот', desc: 'Удар, от которого дрожит весь этаж', rarity: 4, kind: 'melee', mode: 'slam', dmg: 52, rate: 0.7, cost: 0, reach: 46, knock: 230, shake: 6, pivot: [3, 2], muzzle: 0, sfx: 'slam' }),
 ];
 
 export const WEAPON_BY_ID: Record<string, WeaponDef> = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
