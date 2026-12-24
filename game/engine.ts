@@ -5,10 +5,10 @@ import { WEAPON_BY_ID, mkWeapon, rollWeapon, type WeaponDef, type WeaponInst } f
 import { HEROES, PERKS, type Perk } from './heroes';
 import { runAI } from './ai';
 import { drawGame } from './render';
-import { sfx, initAudio } from './audio';
+import { sfx, initAudio, setMusic, musicTick } from './audio';
 import type { Bullet, Chest, Enemy, Fx, FloatText, HeroDef, Particle, Pickup, Player, Prop, Turret, WeaponDrop } from './types';
 
-export interface Stats { kills: number; coins: number; time: number; floor: number; hero: string; best: number }
+export interface Stats { kills: number; coins: number; time: number; floor: number; hero: string; best: number; streak: number }
 export interface Callbacks {
   onDead: (s: Stats) => void;
   onWin: (s: Stats) => void;
@@ -51,6 +51,11 @@ export class Game {
   nextId = 1; deadT = 0; running = false; raf = 0; last = 0; acc = 0;
   curRoom: Room | null = null;
   swingDir = 1;
+  streak = 0; streakT = 0; bestStreak = 0;
+  shakePow = 0; killFlash = 0;
+  comboBanner: { n: number; t: number } | null = null;
+  vacuumT = 0;
+  perkDelay = -1; winDelay = -1; deadSent = false;
   bestFloor = 0;
   cb: Callbacks;
   pendingPerk = false;
@@ -116,6 +121,8 @@ export class Game {
       if (r.type === 'treasure') this.chests.push({ x: (r.x + r.w / 2) * T, y: (r.y + r.h / 2) * T, tier: 2, open: false, t: 0 });
     }
     this.cam.x = this.player.x; this.cam.y = this.player.y;
+    this.streak = 0; this.streakT = 0; this.comboBanner = null;
+    this.vacuumT = 0; this.perkDelay = -1; this.winDelay = -1; this.killFlash = 0; this.shakePow = 0;
     this.fade = 1; this.fadeDir = -1; this.pendingFloor = false;
     this.banner = { text: `ЭТАЖ ${floor}`, sub: THEMES[lv.theme].name, t: 3 };
     if (floor === 1) {
@@ -229,6 +236,7 @@ export class Game {
     this.running = false;
     cancelAnimationFrame(this.raf);
     this.detach();
+    setMusic('off');
   }
 
   togglePause() {
@@ -253,25 +261,43 @@ export class Game {
   moveBox(o: { x: number; y: number }, dx: number, dy: number, hw: number) {
     let hx = false; let hy = false;
     if (dx) {
-      const nx = o.x + dx;
+      const ox = o.x; const nx = o.x + dx;
       if (!this.boxBlocked(nx, o.y, hw)) o.x = nx;
       else {
         hx = true;
-        o.x = dx > 0 ? Math.floor((nx + hw) / T) * T - hw - 0.01 : (Math.floor((nx - hw) / T) + 1) * T + hw + 0.01;
-        if (this.boxBlocked(o.x, o.y, hw)) o.x -= dx;
+        // snap flush to the wall; if the snap is not free (e.g. a corner is clipped while sliding along a wall), stay where we were
+        const snap = dx > 0 ? Math.floor((nx + hw) / T) * T - hw - 0.01 : (Math.floor((nx - hw) / T) + 1) * T + hw + 0.01;
+        if (!this.boxBlocked(snap, o.y, hw)) o.x = snap;
+        else if (!this.boxBlocked(ox, o.y, hw)) o.x = ox;
+        else o.x -= dx;
       }
     }
     if (dy) {
-      const ny = o.y + dy;
+      const oy = o.y; const ny = o.y + dy;
       if (!this.boxBlocked(o.x, ny, hw)) o.y = ny;
       else {
         hy = true;
-        o.y = dy > 0 ? Math.floor((ny + hw) / T) * T - hw - 0.01 : (Math.floor((ny - hw) / T) + 1) * T + hw + 0.01;
-        if (this.boxBlocked(o.x, o.y, hw)) o.y -= dy;
+        const snap = dy > 0 ? Math.floor((ny + hw) / T) * T - hw - 0.01 : (Math.floor((ny - hw) / T) + 1) * T + hw + 0.01;
+        if (!this.boxBlocked(o.x, snap, hw)) o.y = snap;
+        else if (!this.boxBlocked(o.x, oy, hw)) o.y = oy;
+        else o.y -= dy;
       }
     }
     return { hx, hy };
   }
+  // solid ground only (void, walls, closed doors) — props and chests do not block sight
+  solidAt(x: number, y: number) {
+    const lv = this.level;
+    const tx = Math.floor(x / T); const ty = Math.floor(y / T);
+    if (tx < 0 || ty < 0 || tx >= lv.mw || ty >= lv.mh) return true;
+    const i = ty * lv.mw + tx;
+    const t = lv.tiles[i];
+    // 1 = floor, 3 = floor under a prop (crates, barrels, pillars) — props block movement but never sight
+    if (t === 3) return false;
+    if (t !== 1) return true;
+    return lv.blk[i] === 1;
+  }
+  // line of sight for AI and aiming: blocked by walls, closed doors AND props (crates, barrels, pillars)
   los(x0: number, y0: number, x1: number, y1: number) {
     const d = Math.hypot(x1 - x0, y1 - y0);
     const n = Math.ceil(d / 6);
@@ -281,13 +307,55 @@ export class Game {
     }
     return true;
   }
+  // nearest free floor point to (x, y): used for loot that must never end up inside a wall
+  freeNear(x: number, y: number, hw = 0): { x: number; y: number } {
+    const free = (px: number, py: number) => (hw > 0 ? !this.boxBlocked(px, py, hw) : !this.blockedAt(px, py));
+    if (free(x, y)) return { x, y };
+    for (let r = 3; r <= 64; r += 3) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const nx = x + Math.cos(a) * r; const ny = y + Math.sin(a) * r;
+        if (free(nx, ny)) return { x: nx, y: ny };
+      }
+    }
+    const r = this.nearRoom(x, y) || this.level.rooms[0];
+    return { x: (r.x + r.w / 2) * T, y: (r.y + r.h / 2) * T };
+  }
   roomAt(x: number, y: number, margin = 0): Room | null {
     for (const r of this.level.rooms) {
       if (x >= r.x * T + margin && x < (r.x + r.w) * T - margin && y >= r.y * T + margin && y < (r.y + r.h) * T - margin) return r;
     }
     return null;
   }
-  shake(n: number) { this.shakeT = Math.max(this.shakeT, n); }
+  // Like roomAt, but in a corridor returns the nearest room (used as "current room" so enemies there stay engaged).
+  nearRoom(x: number, y: number): Room | null {
+    const r = this.roomAt(x, y);
+    if (r) return r;
+    const lv = this.level;
+    const tx = Math.floor(x / T); const ty = Math.floor(y / T);
+    if (tx < 0 || ty < 0 || tx >= lv.mw || ty >= lv.mh) return this.curRoom;
+    if (lv.tiles[ty * lv.mw + tx] !== 1 && lv.tiles[ty * lv.mw + tx] !== 3) return this.curRoom;
+    let best: Room | null = null; let bd = 30 * T;
+    for (const o of lv.rooms) {
+      const dx = Math.max(o.x * T - x, 0, x - (o.x + o.w) * T);
+      const dy = Math.max(o.y * T - y, 0, y - (o.y + o.h) * T);
+      const d = Math.hypot(dx, dy);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best || this.curRoom;
+  }
+  shake(n: number) { this.shakePow = Math.min(12, Math.max(this.shakePow, n)); }
+  // An enemy only engages the player when the player is inside its room,
+  // or close and in plain sight (so wandering guards can still be provoked).
+  engages(e: Enemy): boolean {
+    const p = this.player;
+    const r = this.level.rooms[e.room];
+    if (!r) return true;
+    if (r.state === 'active') return true;
+    if (this.curRoom === r) return true;
+    const d = Math.hypot(p.x - e.x, p.y - e.y);
+    return d < 72 && this.clearLine(e.x, e.y, p.x, p.y);
+  }
   pfx(x: number, y: number, n: number, color: string, speed = 60, life = 0.4, size = 1, grav = 0, glow = false) {
     for (let i = 0; i < n; i++) {
       if (this.parts.length > 900) return;
@@ -301,6 +369,26 @@ export class Game {
     this.texts.push({ x: x + rnd(-4, 4), y, text, color, t: 0.8, vy: -28, size });
   }
 
+  // ambient floating particles (dust / snow / embers) around the camera
+  spawnAmbient(dt: number) {
+    if (this.parts.length > 650) return;
+    const theme = this.level.theme;
+    const rate = theme === 1 ? 14 : 10; // per second
+    if (Math.random() > rate * dt) return;
+    const x = this.cam.x + rnd(-this.W / 2, this.W / 2);
+    const y = this.cam.y + rnd(-this.H / 2, this.H / 2);
+    if (theme === 1) {
+      // snow
+      this.parts.push({ x, y, vx: rnd(-8, 8), vy: rnd(10, 26), life: rnd(2, 4), max: 4, color: '#eaf6ff', size: 1, grav: 0, fric: 0 });
+    } else if (theme === 2) {
+      // embers rising
+      this.parts.push({ x, y, vx: rnd(-6, 6), vy: rnd(-30, -12), life: rnd(1.5, 3), max: 3, color: Math.random() < 0.5 ? '#ff9a3c' : '#ffd23f', size: 1, grav: -6, fric: 0, glow: true });
+    } else {
+      // dust motes
+      this.parts.push({ x, y, vx: rnd(-5, 5), vy: rnd(-4, 4), life: rnd(2, 5), max: 5, color: '#aab4d8', size: 1, grav: 0, fric: 0 });
+    }
+  }
+
   // ------------------------------------------------------------ main update
   update(dt: number) {
     if (this.fadeDir !== 0) {
@@ -310,17 +398,43 @@ export class Game {
         if (this.pendingFloor) { this.loadFloor(this.floor + 1); }
       } else if (this.fadeDir < 0 && this.fade <= 0) { this.fade = 0; this.fadeDir = 0; }
     }
-    if (this.state === 'dead') { this.deadT += dt; this.updateFx(dt * 0.4); return; }
-    if (this.state !== 'playing') return;
+    if (this.state === 'dead') {
+      this.deadT += dt; this.updateFx(dt * 0.4); setMusic('off');
+      if (!this.deadSent && this.deadT >= 1.8) { this.deadSent = true; this.cb.onDead(this.statsNow()); }
+      return;
+    }
+    if (this.state !== 'playing') { setMusic('off'); return; }
     if (this.hitstop > 0) { this.hitstop -= dt; return; }
     this.time += dt;
     this.stats.time += dt;
+    // music mode: boss > combat > explore
+    const bossAlive = !!this.boss && !this.boss.dead && this.boss.spawn <= 0;
+    const combat = !this.boss && this.enemies.some((e) => !e.dead && e.spawn <= 0 && this.curRoom && e.room === this.curRoom.id);
+    setMusic(bossAlive ? 'boss' : combat ? 'combat' : 'explore');
+    musicTick();
+    // kill streak timer
+    if (this.streak > 0) {
+      this.streakT -= dt;
+      if (this.streakT <= 0) this.streak = 0;
+    }
+    if (this.comboBanner) { this.comboBanner.t -= dt; if (this.comboBanner.t <= 0) this.comboBanner = null; }
+    this.killFlash = Math.max(0, this.killFlash - dt * 3);
+    if (this.perkDelay > 0 && this.state === 'playing') {
+      this.perkDelay -= dt;
+      if (this.perkDelay <= 0) { this.perkDelay = -1; this.offerPerks(); }
+    }
+    if (this.winDelay > 0) {
+      this.winDelay -= dt;
+      if (this.winDelay <= 0) { this.winDelay = -1; this.state = 'win'; this.mouse.down = false; this.cb.onWin(this.statsNow()); }
+    }
+    this.spawnAmbient(dt);
     if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
     this.updatePlayer(dt);
     this.updateRooms(dt);
     this.updateEnemies(dt);
     this.updateTurrets(dt);
     this.updateBullets(dt);
+    if (this.enemies.some((e) => e.dead)) this.enemies = this.enemies.filter((e) => !e.dead);
     this.updatePickups(dt);
     this.updateFx(dt);
     this.updateDoors(dt);
@@ -332,7 +446,7 @@ export class Game {
     const k = 1 - Math.pow(0.001, dt);
     this.cam.x += (p.x + lookX - this.cam.x) * k;
     this.cam.y += (p.y + lookY - this.cam.y) * k;
-    if (this.shakeT > 0) this.shakeT = Math.max(0, this.shakeT - dt * 18);
+    if (this.shakePow > 0.05) this.shakePow *= Math.exp(-9 * dt); else this.shakePow = 0;
   }
 
   axis() {
@@ -364,6 +478,8 @@ export class Game {
 
   updatePlayer(dt: number) {
     const p = this.player;
+    // safety net: never stay inside a blocked tile (closed door, prop, wall) — it would eat every shot at the muzzle
+    if (this.boxBlocked(p.x, p.y, 3)) { const f = this.freeNear(p.x, p.y, 3); p.x = f.x; p.y = f.y; }
     const ax = this.axis();
     const sp = p.hero.speed * p.mods.speed;
     p.invuln = Math.max(0, p.invuln - dt);
@@ -460,6 +576,18 @@ export class Game {
     const p = this.player;
     const mx = p.x + Math.cos(ang) * (d.muzzle + 5);
     const my = p.y - 2 + Math.sin(ang) * (d.muzzle + 5);
+    // point-blank: if an enemy sits between the player and the muzzle, start the shot inside it —
+    // otherwise an enemy hugging the player (e.g. a small slime on top of you) could never be hit by a gun
+    const cos = Math.cos(ang); const sin = Math.sin(ang);
+    const dist = Math.hypot(mx - p.x, my - (p.y - 2));
+    for (const e of this.enemies) {
+      if (e.dead || e.spawn > 0) continue;
+      const dx = e.x - p.x; const dy = e.y - (p.y - 2);
+      const along = dx * cos + dy * sin;
+      if (along > dist + e.r || along < -e.r) continue;
+      const perp = Math.abs(-dx * sin + dy * cos);
+      if (perp < e.r + 3) return { x: p.x, y: p.y - 2 };
+    }
     if (this.blockedAt(mx, my)) return { x: p.x, y: p.y - 2 };
     return { x: mx, y: my };
   }
@@ -676,7 +804,7 @@ export class Game {
       if (e.dead || e.spawn > 0) continue;
       const dx = e.x - x; const dy = e.y - y;
       const along = dx * cos + dy * sin; const perp = Math.abs(-dx * sin + dy * cos);
-      if (along > 0 && along < L + e.r && perp < e.r + w / 2 + 1) hits.push({ e, t: along });
+      if (along > 0 && along < L + e.r && perp < e.r + w / 2 + 1 && this.clearLine(x, y, e.x, e.y)) hits.push({ e, t: along });
     }
     hits.sort((a, b) => a.t - b.t);
     for (const h of hits) this.damageEnemy(h.e, dmg, { crit, kx: cos, ky: sin, knock: rail ? 140 : 30 });
@@ -730,7 +858,7 @@ export class Game {
       for (const e of this.enemies) {
         if (e.dead || e.spawn > 0 || used.has(e.id)) continue;
         const dist = Math.hypot(e.x - cur.x, e.y - cur.y);
-        if (dist < nd) { nd = dist; nxt = e; }
+        if (dist < nd && this.los(cur.x, cur.y, e.x, e.y - 2)) { nd = dist; nxt = e; }
       }
       target = nxt;
     }
@@ -778,27 +906,31 @@ export class Game {
       for (const e of this.enemies) {
         if (e.dead || e.spawn > 0) continue;
         const dx = e.x - p.x; const dy = e.y - p.y; const dist = Math.hypot(dx, dy);
-        if (dist < 110) this.damageEnemy(e, 26 * p.mods.dmg, { crit: false, kx: dx / (dist || 1), ky: dy / (dist || 1), knock: 220, slow: 2 });
+        if (dist < 110 && this.clearLine(p.x, p.y - 2, e.x, e.y - 2)) this.damageEnemy(e, 26 * p.mods.dmg, { crit: false, kx: dx / (dist || 1), ky: dy / (dist || 1), knock: 220, slow: 2 });
       }
       this.bullets = this.bullets.filter((b) => b.friendly || Math.hypot(b.x - p.x, b.y - p.y) > 115);
       p.invuln = Math.max(p.invuln, 0.3);
     } else if (id === 'engineer') {
       this.turrets.push({ x: p.x + Math.cos(p.aim) * 14, y: p.y + Math.sin(p.aim) * 14, t: 10, cd: 0.3, aim: 0 });
       const tu = this.turrets[this.turrets.length - 1];
-      if (this.blockedAt(tu.x, tu.y)) { tu.x = p.x; tu.y = p.y; }
+      if (this.boxBlocked(tu.x, tu.y, 4)) { const f = this.freeNear(tu.x, tu.y); tu.x = f.x; tu.y = f.y; }
       this.fxs.push({ type: 'ring', x: tu.x, y: tu.y, r0: 2, r1: 20, t: 0, max: 0.3, color: '#52f0ff' });
       this.text(p.x, p.y - 16, 'ТУРЕЛЬ!', '#52f0ff');
     }
   }
 
   updateTurrets(dt: number) {
+    const here = this.nearRoom(this.player.x, this.player.y);
     for (const t of this.turrets) {
       t.t -= dt; t.cd -= dt;
+      // the turret only works inside the player's current room, so it can never shoot into other rooms
+      const tr = this.nearRoom(t.x, t.y);
+      if (!tr || tr !== here) continue;
       let best: Enemy | null = null; let bd = 170;
       for (const e of this.enemies) {
-        if (e.dead || e.spawn > 0) continue;
+        if (e.dead || e.spawn > 0 || this.level.rooms[e.room] !== tr) continue;
         const d = Math.hypot(e.x - t.x, e.y - t.y);
-        if (d < bd && this.los(t.x, t.y, e.x, e.y)) { bd = d; best = e; }
+        if (d < bd && this.los(t.x, t.y - 2, e.x, e.y - 2)) { bd = d; best = e; }
       }
       if (best) {
         t.aim = Math.atan2(best.y - t.y, best.x - t.x);
@@ -853,7 +985,8 @@ export class Game {
       c.open = true; c.t = 0;
       sfx('chest');
       const def = rollWeapon(c.tier, this.floor);
-      this.drops.push({ x: c.x, y: c.y + 10, def, t: 0 });
+      const dp = this.freeNear(c.x, c.y + 10);
+      this.drops.push({ x: dp.x, y: dp.y, def, t: 0 });
       this.pfx(c.x, c.y, 18, '#ffe36b', 90, 0.6, 2, 0, true);
       for (let i = 0; i < 3 + c.tier * 2; i++) this.spawnPickup(c.x, c.y, 'coin', 1);
       if (Math.random() < 0.6) this.spawnPickup(c.x, c.y, 'energy', 15);
@@ -889,7 +1022,7 @@ export class Game {
     const p = this.player;
     const inside = this.roomAt(p.x, p.y, 10);
     if (inside && !inside.visited) inside.visited = true;
-    this.curRoom = inside || this.roomAt(p.x, p.y) || this.curRoom;
+    this.curRoom = this.nearRoom(p.x, p.y);
     if (inside && inside.state === 'idle' && (inside.type === 'combat' || inside.type === 'boss')) {
       inside.state = 'active';
       inside.delay = 0.7;
@@ -901,9 +1034,12 @@ export class Game {
       if (r.state !== 'active') continue;
       if (r.delay > 0) { r.delay -= dt; if (r.delay <= 0) this.spawnWave(r); continue; }
       const alive = this.enemies.some((e) => !e.dead && e.room === r.id);
-      if (!alive) {
-        if (r.wave < r.waves) r.delay = 0.9;
-        else this.clearRoom(r);
+      if (alive) r.emptyT = 0;
+      else if (r.wave < r.waves) { r.delay = 0.9; r.emptyT = 0; }
+      else {
+        // short breather before the room counts as cleared, even if the last enemy died this very tick
+        r.emptyT += dt;
+        if (r.emptyT >= (r.type === 'boss' ? 0.5 : 0.4)) this.clearRoom(r);
       }
     }
   }
@@ -974,6 +1110,7 @@ export class Game {
       id: this.nextId++, def, x, y, vx: 0, vy: 0, mx: 0, my: 0, hp, maxHp: hp, r: def.r, t: Math.random() * 2, st: 'idle', stT: 0.5 + Math.random(),
       cd: 1 + Math.random(), cd2: 0, face: 1, flash: 0, burn: 0, burnT: 0, slow: 0, elite: false, spawn: 0, anim: Math.random() * 5, aim: 0, warn: 0,
       z: 0, alpha: 1, room, dead: false, contactCd: 0.5, n: 0, tx: x, ty: y, invuln: false, squash: 0, seed: Math.random() * 100,
+      stuckT: 0, steerT: 0, steerA: 0,
     };
     this.enemies.push(e);
     return e;
@@ -983,6 +1120,8 @@ export class Game {
     r.state = 'cleared';
     this.setDoors(r, false);
     sfx('door', 0.7);
+    // vacuum: leftover loot flies to the player from anywhere
+    this.vacuumT = 3;
     const cx = (r.x + r.w / 2) * T; const cy = (r.y + r.h / 2) * T;
     if (r.type === 'boss') {
       this.portal = { x: cx, y: cy, t: 0 };
@@ -992,13 +1131,22 @@ export class Game {
       this.shake(6);
       this.banner = { text: 'ПОБЕДА!', sub: 'Выберите награду', t: 2.5 };
       sfx('win');
-      for (const e of this.enemies) if (!e.dead) this.killEnemy(e, true);
+      this.vacuumT = 5;
+      // the whole floor calms down: leftover enemies in other rooms crumble away
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        this.pfx(e.x, e.y, 8, '#ffffff', 60, 0.35, 1, 0, true);
+        this.killEnemy(e, true);
+      }
+      for (const o of this.level.rooms) if (o.state === 'active') { o.state = 'cleared'; this.setDoors(o, false); }
+      this.bullets = this.bullets.filter((b) => b.friendly);
+      setMusic('explore');
       if (this.floor >= WIN_FLOOR && !this.victory) {
         this.victory = true;
         this.pendingPerk = true;
-        setTimeout(() => { if (this.running) { this.state = 'win'; this.cb.onWin(this.statsNow()); } }, 1600);
+        this.winDelay = 1.6;
       } else {
-        setTimeout(() => this.offerPerks(), 900);
+        this.perkDelay = 0.9;
       }
       return;
     }
@@ -1022,6 +1170,7 @@ export class Game {
   choosePerk(id: string) {
     const pk = PERKS.find((x) => x.id === id);
     if (pk) { pk.apply(this.player); this.text(this.player.x, this.player.y - 18, pk.name, '#ffe36b'); sfx('pick'); }
+    this.pendingPerk = false;
     this.state = 'playing';
   }
   continueAfterWin() {
@@ -1030,7 +1179,7 @@ export class Game {
   }
 
   statsNow(): Stats {
-    return { kills: this.stats.kills, coins: this.player.coins, time: this.stats.time, floor: this.floor, hero: this.player.hero.name, best: this.bestFloor };
+    return { kills: this.stats.kills, coins: this.player.coins, time: this.stats.time, floor: this.floor, hero: this.player.hero.name, best: this.bestFloor, streak: this.bestStreak };
   }
 
   // ------------------------------------------------------------ enemies
@@ -1048,6 +1197,13 @@ export class Game {
         if (e.burnT <= 0) { e.burnT = 0.4; this.damageEnemy(e, 2 * p.mods.dmg, { crit: false, kx: 0, ky: 0, knock: 0, quiet: true }); if (e.dead) continue; }
       }
       if (e.slow > 0) { e.slow -= dt; if (Math.random() < 0.15) this.parts.push({ x: e.x + rnd(-4, 4), y: e.y + rnd(-4, 4), vx: 0, vy: 10, life: 0.4, max: 0.4, color: '#bdf2ff', size: 1, grav: 0, fric: 1 }); }
+      // enemies of other rooms stay put and ignore the player (no cross-room sniping or attacks through walls)
+      if (!this.engages(e)) {
+        e.vx *= Math.exp(-9 * dt); e.vy *= Math.exp(-9 * dt);
+        if (!e.def.immovable) { this.moveBox(e, e.vx * dt, 0, 4); this.moveBox(e, 0, e.vy * dt, 4); }
+        e.st = 'idle'; e.invuln = false; e.alpha = 1;
+        continue;
+      }
       e.aim = Math.atan2(p.y - e.y, p.x - e.x);
       if (Math.cos(e.aim) !== 0) e.face = Math.cos(e.aim) >= 0 ? 1 : -1;
       const spd = e.slow > 0 ? 0.5 : 1;
@@ -1056,14 +1212,47 @@ export class Game {
       if (e.dead) continue;
       if (!e.def.immovable) {
         const hw = Math.min(e.r - 1, 6);
-        this.moveBox(e, (e.mx + e.vx) * dt, 0, hw);
-        this.moveBox(e, 0, (e.my + e.vy) * dt, hw);
+        let wantX = (e.mx + e.vx) * dt; let wantY = (e.my + e.vy) * dt;
+        let want = Math.hypot(wantX, wantY);
+        // obstacle steering: an enemy that keeps pushing into a pillar/crate/corner slides around it instead of getting stuck
+        if (e.steerT > 0) {
+          e.steerT -= dt;
+          const c = Math.cos(e.steerA); const sn = Math.sin(e.steerA);
+          const rx = wantX * c - wantY * sn; const ry = wantX * sn + wantY * c;
+          wantX = rx; wantY = ry;
+          if (e.steerT <= 0) e.steerA = 0;
+        }
+        const ox = e.x; const oy = e.y;
+        this.moveBox(e, wantX, 0, hw);
+        this.moveBox(e, 0, wantY, hw);
         e.vx *= Math.exp(-9 * dt); e.vy *= Math.exp(-9 * dt);
+        if (want > 0.15 && e.def.speed > 0) {
+          const moved = Math.hypot(e.x - ox, e.y - oy);
+          if (moved < want * 0.35) {
+            e.stuckT += dt;
+            if (e.stuckT > 0.1 && e.steerT <= 0) {
+              // turn towards the side that brings us closer to the player, hold it briefly
+              const base = Math.atan2(wantY, wantX);
+              const pd0 = Math.hypot(p.x - e.x, p.y - e.y);
+              let bestA = 0; let bestD = Infinity;
+              for (const off of [1.25, -1.25, 2.1, -2.1]) {
+                const a = base + off;
+                const tx = e.x + Math.cos(a) * 6; const ty = e.y + Math.sin(a) * 6;
+                if (this.boxBlocked(tx, ty, hw)) continue;
+                const dd = Math.hypot(p.x - tx, p.y - ty);
+                if (dd < bestD) { bestD = dd; bestA = off; }
+              }
+              if (bestD !== Infinity && bestD <= pd0 + 12) { e.steerA = bestA; e.steerT = 0.4; }
+              else { e.steerA = (e.id % 2 ? 1.9 : -1.9); e.steerT = 0.4; }
+              e.stuckT = 0;
+            }
+          } else e.stuckT = Math.max(0, e.stuckT - dt * 2);
+        }
       }
       // contact
       if (e.def.contact > 0 && e.contactCd <= 0 && e.z < 4 && e.alpha > 0.8) {
         const d = Math.hypot(p.x - e.x, p.y - e.y);
-        if (d < e.r + 4.5) { this.hurtPlayer(e.def.contact, e.x, e.y); e.contactCd = 1; }
+        if (d < e.r + 4.5 && this.los(e.x, e.y, p.x, p.y)) { this.hurtPlayer(e.def.contact, e.x, e.y); e.contactCd = 1; }
       }
     }
     // separation
@@ -1093,6 +1282,21 @@ export class Game {
   ring(e: Enemy, n: number, speed: number, style: string, off = 0, dmg = 1) {
     for (let i = 0; i < n; i++) this.eshoot(e, off + (i / n) * Math.PI * 2, speed, style, dmg);
   }
+  // true if an enemy shot can hurt the player right now: same room (or open line of sight, no walls/props between)
+  shotReaches(bx: number, by: number) {
+    const p = this.player;
+    return this.clearLine(bx, by, p.x, p.y - 2);
+  }
+  // line clear of solid ground only (walls, closed doors, void) — used for "no damage through walls"
+  clearLine(x0: number, y0: number, x1: number, y1: number) {
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    const n = Math.max(2, Math.ceil(d / 5));
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      if (this.solidAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false;
+    }
+    return true;
+  }
 
   damageEnemy(e: Enemy, dmg: number, o: { crit?: boolean; kx?: number; ky?: number; knock?: number; burn?: number; slow?: number; quiet?: boolean; noFlashText?: boolean }) {
     if (e.dead || e.spawn > 0 || e.invuln) return;
@@ -1121,7 +1325,29 @@ export class Game {
     paintDecal(this.mapCtx, e.x, e.y + 3, e.def.id.startsWith('slime') ? 'rgba(80,200,100,0.5)' : e.def.id === 'skeleton' ? 'rgba(220,220,200,0.45)' : 'rgba(150,30,40,0.5)', e.r + 4, 8);
     if (silent) return;
     sfx('kill', 0.7);
-    if (!e.def.boss) this.hitstop = Math.max(this.hitstop, 0.025);
+    this.hitstop = Math.max(this.hitstop, e.def.boss ? 0.16 : 0.025);
+    // kill streak: consecutive kills within 3s build a combo with a coin multiplier
+    this.streak++;
+    this.streakT = 3;
+    this.bestStreak = Math.max(this.bestStreak, this.streak);
+    this.killFlash = e.def.boss ? 1 : 0.45;
+    if (this.streak >= 3 && !silent) {
+      const before = this.comboMult();
+      const bonus = this.streak * this.comboMult();
+      this.player.coins += bonus;
+      this.stats.coins += bonus;
+      if (this.comboMult() > before) {
+        // combo level up: big banner, fanfare, shockwave around the player
+        this.comboBanner = { n: this.comboMult(), t: 1.6 };
+        this.fxs.push({ type: 'ring', x: this.player.x, y: this.player.y, r0: 4, r1: 44, t: 0, max: 0.4, color: '#ffb02e' });
+        this.pfx(this.player.x, this.player.y - 4, 14, '#ffb02e', 90, 0.6, 1, -60, true);
+        sfx('pick', 1);
+        this.shake(1.5);
+      } else if (this.streak % 5 === 0) {
+        this.text(this.player.x, this.player.y - 20, `СЕРИЯ x${this.streak}!`, '#ffb02e', 1.5);
+        sfx('pick', 0.8);
+      }
+    }
     // loot
     const n = rndi(e.def.coins[0], e.def.coins[1]) * (e.elite ? 2 : 1);
     for (let i = 0; i < n; i++) this.spawnPickup(e.x, e.y, 'coin', 1);
@@ -1141,29 +1367,49 @@ export class Game {
       this.fxs.push({ type: 'blast', x: e.x, y: e.y, r: 40, t: 0, max: 0.5 });
       this.pfx(e.x, e.y, 60, col, 200, 1, 3, 100);
       this.bullets = this.bullets.filter((b) => b.friendly);
-      for (const m of this.enemies) if (m !== e && !m.dead && m.room === e.room) this.killEnemy(m, true);
+      // leftover minions die quietly (counted as kills, no streak/coin bonus), limited to a reasonable amount of loot
+      let extras = 0;
+      for (const m of this.enemies) {
+        if (m === e || m.dead || m.room !== e.room) continue;
+        if (extras++ < 4) this.killEnemy(m, true);
+        else { m.dead = true; this.stats.kills++; this.pfx(m.x, m.y, 6, '#ffffff', 60, 0.3, 1, 0, true); }
+      }
     }
   }
 
+  // coin multiplier from the current streak: x1 below 5 kills, then x2, x3 ... capped at x4
+  comboMult() { return Math.min(4, 1 + Math.floor(this.streak / 5)); }
+
   spawnPickup(x: number, y: number, type: Pickup['type'], val: number) {
     const a = Math.random() * Math.PI * 2; const s = rnd(30, 90);
-    this.pickups.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, type, val, t: 0 });
+    const f = this.freeNear(x, y);
+    this.pickups.push({ x: f.x, y: f.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, type, val, t: 0 });
   }
 
   updatePickups(dt: number) {
     const p = this.player;
+    const vac = this.vacuumT > 0;
+    this.vacuumT = Math.max(0, this.vacuumT - dt);
     for (const k of this.pickups) {
       k.t += dt;
-      const d = Math.hypot(p.x - k.x, p.y - k.y);
+      const dx = p.x - k.x; const dy = p.y - k.y;
+      const d = Math.hypot(dx, dy);
       const mag = (k.type === 'heart' ? 30 : 46) * p.mods.magnet;
-      if (k.t > 0.35 && d < mag && !(k.type === 'energy' && p.energy >= p.maxEnergy) && !(k.type === 'heart' && p.hp >= p.maxHp)) {
-        const s = 220 * dt;
-        k.x += (p.x - k.x) / d * s; k.y += (p.y - k.y) / d * s;
+      const needed = !(k.type === 'energy' && p.energy >= p.maxEnergy) && !(k.type === 'heart' && p.hp >= p.maxHp);
+      // vacuum reaches across walls so no loot is ever lost in a corner
+      const pulled = vac && needed && k.type !== 'heart';
+      if (k.t > 0.35 && needed && (d < mag || pulled)) {
+        const s = (pulled ? 150 + Math.min(420, d * 2.5) : 220) * dt;
+        const st = Math.min(s, d);
+        k.x += (dx / (d || 1)) * st; k.y += (dy / (d || 1)) * st;
+        if (pulled && d > 24 && Math.random() < 0.3) this.parts.push({ x: k.x, y: k.y, vx: 0, vy: 0, life: 0.2, max: 0.2, color: k.type === 'energy' ? '#6ab0ff' : '#ffe36b', size: 1, grav: 0, fric: 1, glow: true });
       } else {
         const nx = k.x + k.vx * dt; const ny = k.y + k.vy * dt;
         if (!this.blockedAt(nx, k.y)) k.x = nx; else k.vx *= -0.5;
         if (!this.blockedAt(k.x, ny)) k.y = ny; else k.vy *= -0.5;
         k.vx *= Math.exp(-4 * dt); k.vy *= Math.exp(-4 * dt);
+        // safety net: a pickup that somehow ended up inside a wall pops out to free floor
+        if (this.blockedAt(k.x, k.y)) { const f = this.freeNear(k.x, k.y); k.x = f.x; k.y = f.y; }
       }
       if (d < 8 && k.t > 0.2) {
         if (k.type === 'coin') { p.coins += k.val; this.stats.coins += k.val; sfx('coin', 0.7); }
@@ -1174,6 +1420,7 @@ export class Game {
       }
     }
     this.pickups = this.pickups.filter((k) => k.t > -900);
+    if (!vac) this.pickups = this.pickups.filter((k) => !(k.type === 'heart' && k.t > 25));
     for (const dr of this.drops) dr.t += dt;
     for (const c of this.chests) c.t += dt;
     if (this.portal) this.portal.t += dt;
@@ -1237,7 +1484,7 @@ export class Game {
     }
     if (!playerSafe) {
       const p = this.player;
-      if (Math.hypot(p.x - x, p.y - y) < r * 0.9) this.hurtPlayer(hurtP, x, y);
+      if (Math.hypot(p.x - x, p.y - y) < r * 0.9 && this.clearLine(x, y, p.x, p.y)) this.hurtPlayer(hurtP, x, y);
     }
   }
 
@@ -1262,13 +1509,13 @@ export class Game {
 
   die() {
     this.state = 'dead';
-    this.deadT = 0;
+    this.deadT = 0; this.deadSent = false;
+    setMusic('off');
     sfx('die');
     const p = this.player;
     this.pfx(p.x, p.y, 40, p.hero.color, 150, 1, 3, 100);
     this.bestFloor = Math.max(this.bestFloor, this.floor);
     try { localStorage.setItem('ember_best', String(this.bestFloor)); } catch { /* ignore */ }
-    setTimeout(() => { if (this.running) this.cb.onDead(this.statsNow()); }, 1800);
   }
 
   // ------------------------------------------------------------ bullets
@@ -1294,6 +1541,15 @@ export class Game {
           while (da < -Math.PI) da += Math.PI * 2;
           const na = cur + Math.max(-b.homing * dt, Math.min(b.homing * dt, da));
           b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
+        }
+      }
+      // enemy shots fizzle out once the player has left the room they were fired in
+      if (!b.friendly && b.spawn > 0.25 && Math.hypot(b.x - p.x, b.y - p.y) > 170) {
+        const br = this.roomAt(b.x, b.y);
+        if (br && br !== this.roomAt(p.x, p.y) && !this.clearLine(b.x, b.y, p.x, p.y - 2)) {
+          this.pfx(b.x, b.y, 3, '#ff8a8a', 30, 0.2, 1, 0, true);
+          b.life = 0;
+          continue;
         }
       }
       if (b.boom) {
@@ -1374,14 +1630,21 @@ export class Game {
           }
           if (b.life <= 0) break;
         } else {
+          // enemy shot: stops at the first wall between it and the player (no damage through walls)
           if (!p.dash && p.invuln <= 0) {
             const dx = p.x - b.x; const dy = p.y - b.y; const rr = 3.5 + b.r;
-            if (dx * dx + dy * dy < rr * rr) { this.hurtPlayer(Math.max(1, Math.round(b.dmg)), b.x - b.vx * 0.01, b.y - b.vy * 0.01); b.life = 0; break; }
+            if (dx * dx + dy * dy < rr * rr) {
+              if (this.shotReaches(b.x, b.y)) this.hurtPlayer(Math.max(1, Math.round(b.dmg)), b.x - b.vx * 0.01, b.y - b.vy * 0.01);
+              b.life = 0; break;
+            }
           } else if (p.invuln > 0 && !p.dash) { /* pass through during i-frames */ }
         }
       }
       if (b.life <= 0 && (b.blast && (b.fuse || b.style === 'void' || b.maxLife - b.life > 0.01)) && !b.hits.includes(-1)) {
         if (b.blast && !b.hits.includes(-2)) { b.hits.push(-2); this.blastBullet(b); }
+      }
+      if (b.friendly && sp > 320 && Math.random() < 0.7) {
+        this.parts.push({ x: b.x, y: b.y, vx: 0, vy: 0, life: 0.18, max: 0.18, color: b.style === 'sniper' ? '#6af0ff' : '#ffe9a0', size: 1, grav: 0, fric: 1, glow: true });
       }
       if (b.style === 'fire' && Math.random() < 0.5) this.parts.push({ x: b.x, y: b.y, vx: rnd(-10, 10), vy: rnd(-20, -5), life: 0.25, max: 0.25, color: Math.random() < 0.5 ? '#ff7a2a' : '#ffd23f', size: 2, grav: 0, fric: 2, glow: true });
       else if (b.style === 'rocket' && Math.random() < 0.8) this.parts.push({ x: b.x - Math.cos(b.ang) * 6, y: b.y - Math.sin(b.ang) * 6, vx: rnd(-10, 10), vy: rnd(-10, 10), life: 0.35, max: 0.35, color: Math.random() < 0.5 ? '#ffb040' : '#8a8a8a', size: 2, grav: 0, fric: 2 });

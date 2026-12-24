@@ -24,6 +24,7 @@ export interface Enemy {
   face: 1 | -1; flash: number; burn: number; burnT: number; slow: number; elite: boolean; spawn: number;
   anim: number; aim: number; warn: number; z: number; alpha: number; room: number; dead: boolean;
   contactCd: number; n: number; tx: number; ty: number; invuln: boolean; squash: number; seed: number;
+  stuckT: number; steerT: number; steerA: number;
 }
 
 export interface Player {

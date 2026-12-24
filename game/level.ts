@@ -24,6 +24,7 @@ export interface Room {
   gx: number; gy: number;
   parent: number;
   delay: number;
+  emptyT: number;
 }
 
 export interface PropSpawn { tx: number; ty: number; kind: 'crate' | 'barrel' | 'pillar' }
@@ -89,7 +90,7 @@ export function generateLevel(floor: number): Level {
     const ccy = c.gy * CH + CH / 2;
     return {
       id: i, type, x: ccx - w / 2, y: ccy - h / 2, w, h, state: type === 'combat' || type === 'boss' ? 'idle' : 'cleared',
-      wave: 0, waves: type === 'boss' ? 1 : 2 + (floor >= 3 ? 1 : 0), visited: false, doors: [], gx: c.gx, gy: c.gy, parent: c.parent, delay: 0,
+      wave: 0, waves: type === 'boss' ? 1 : 2 + (floor >= 3 ? 1 : 0), visited: false, doors: [], gx: c.gx, gy: c.gy, parent: c.parent, delay: 0, emptyT: 0,
     };
   });
 

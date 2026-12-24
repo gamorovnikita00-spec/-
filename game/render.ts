@@ -75,6 +75,15 @@ function drawWeapon(ctx: CanvasRenderingContext2D, key: string, x: number, y: nu
   ctx.restore();
 }
 
+// ------------------------------------------------------------------ dynamic lighting
+let darkCv: HTMLCanvasElement | null = null;
+function getDarkCv(w: number, h: number) {
+  if (!darkCv) darkCv = document.createElement('canvas');
+  if (darkCv.width !== w || darkCv.height !== h) { darkCv.width = w; darkCv.height = h; }
+  return darkCv;
+}
+const DARKNESS = [0.52, 0.46, 0.58];
+
 // ------------------------------------------------------------------ world
 export function drawGame(g: Game) {
   const ctx = g.ctx;
@@ -85,7 +94,12 @@ export function drawGame(g: Game) {
   ctx.fillStyle = th.bg;
   ctx.fillRect(0, 0, W, H);
   let sx = 0; let sy = 0;
-  if (g.shakeT > 0) { sx = (Math.random() - 0.5) * g.shakeT * 1.2; sy = (Math.random() - 0.5) * g.shakeT * 1.2; }
+  if (g.shakePow > 0.3) {
+    // smooth-ish shake: low-frequency noise instead of per-frame white noise
+    const a = g.shakePow * 1.25;
+    sx = (Math.sin(g.time * 71) * 0.6 + Math.sin(g.time * 133 + 1.7) * 0.4) * a;
+    sy = (Math.sin(g.time * 89 + 0.6) * 0.6 + Math.sin(g.time * 151 + 2.9) * 0.4) * a;
+  }
   const camX = Math.round(g.cam.x - W / 2 + sx);
   const camY = Math.round(g.cam.y - H / 2 + sy);
   ctx.save();
@@ -184,12 +198,54 @@ export function drawGame(g: Game) {
 
   ctx.restore();
 
+  // dynamic lighting: darkness with light holes (torches, player, portal, explosions)
+  {
+    const dc = getDarkCv(W, H);
+    const dctx = dc.getContext('2d')!;
+    dctx.globalCompositeOperation = 'source-over';
+    dctx.clearRect(0, 0, W, H);
+    dctx.fillStyle = `rgba(4,4,18,${DARKNESS[lv.theme]})`;
+    dctx.fillRect(0, 0, W, H);
+    dctx.globalCompositeOperation = 'destination-out';
+    const punch = (x: number, y: number, r: number, a: number) => {
+      const sx = x - camX; const sy = y - camY;
+      if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
+      const gr = dctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+      gr.addColorStop(0, `rgba(0,0,0,${a})`);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      dctx.fillStyle = gr;
+      dctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+    };
+    punch(g.player.x, g.player.y, 80, 0.95);
+    for (const t of lv.torches) {
+      const fl = Math.sin(g.time * 14 + t.x * 3) * 0.5 + 0.5;
+      punch(t.x * T + 8, t.y * T + 14, 54 + fl * 6, 0.9);
+    }
+    if (g.portal) punch(g.portal.x, g.portal.y, 62, 0.95);
+    for (const ch of g.chests) if (!ch.open) punch(ch.x, ch.y, 30, 0.8);
+    for (const f of g.fxs) if (f.type === 'blast') punch(f.x, f.y, f.r * (1 - f.t / f.max) + 26, 0.9);
+    for (const b of g.bullets) {
+      if (b.style === 'eorb' || b.style === 'orb' || b.style === 'fireball' || b.style === 'void' || b.style === 'rocket') punch(b.x, b.y, 16, 0.5);
+    }
+    for (const t of g.turrets) punch(t.x, t.y, 26, 0.6);
+    ctx.drawImage(dc, 0, 0);
+  }
+
   // vignette
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
   vg.addColorStop(1, 'rgba(0,0,0,0.55)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, W, H);
+  // kill flash: a brief warm rim around the screen, stronger for bosses
+  if (g.killFlash > 0.02) {
+    const a = Math.min(0.5, g.killFlash * 0.5);
+    const kf = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.72);
+    kf.addColorStop(0, 'rgba(255,190,80,0)');
+    kf.addColorStop(1, `rgba(255,190,80,${a})`);
+    ctx.fillStyle = kf;
+    ctx.fillRect(0, 0, W, H);
+  }
   if (g.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, g.fade)})`; ctx.fillRect(0, 0, W, H); }
 
   drawUI(g, camX, camY);
@@ -571,12 +627,14 @@ function drawFx(ctx: CanvasRenderingContext2D, f: import('./types').Fx) {
       break;
     }
     case 'thrust': {
+      ctx.globalCompositeOperation = 'lighter';
       const k = Math.sin(Math.min(1, prog * 1.3) * Math.PI);
       const L = f.len * k;
       ctx.globalAlpha = 1 - prog;
       ctx.fillStyle = '#ffffff';
       for (let s = 6; s < L; s += 2) ctx.fillRect(Math.round(f.x + Math.cos(f.ang) * s), Math.round(f.y + Math.sin(f.ang) * s), 2, 1 + (s > L - 10 ? 1 : 0));
       ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
       break;
     }
     default: break;
@@ -643,9 +701,30 @@ function drawUI(g: Game, camX: number, camY: number) {
   c.fillStyle = '#7a5a10'; c.fillRect(bx + S, by + 2 * S, 2 * S, 2 * S);
   txt(c, String(p.coins), bx + 7 * S, by + 2.5 * S, fs, '#ffe9a0');
   txt(c, `Этаж ${g.floor}`, bx + 30 * S, by + 2.5 * S, fs, '#cfd6e6');
+  // kill streak with coin multiplier
+  if (g.streak >= 2) {
+    const mult = g.comboMult();
+    const hot = g.streakT < 0.8;
+    const pulse = 1 + Math.sin(g.time * (hot ? 22 : 10)) * (hot ? 0.14 : 0.06);
+    const label = mult > 1 ? `СЕРИЯ x${g.streak} · МОНЕТЫ x${mult}` : `СЕРИЯ x${g.streak}`;
+    txt(c, label, bx, by + 9 * S, Math.round(fs * pulse), hot && Math.sin(g.time * 30) > 0 ? '#fff2c0' : '#ffb02e', 'left', true, 70 * S);
+    c.fillStyle = '#3a2a10'; c.fillRect(bx, by + 13 * S, 34 * S, 2 * S);
+    c.fillStyle = hot ? '#ff6a3c' : '#ffb02e'; c.fillRect(bx, by + 13 * S, 34 * S * Math.max(0, g.streakT / 3), 2 * S);
+  }
+  // combo level-up banner
+  if (g.comboBanner) {
+    const t = g.comboBanner.t;
+    const k = Math.min(1, (1.6 - t) * 5); // pop-in
+    const sc = 0.6 + 0.4 * k + (1.6 - t < 0.25 ? Math.sin((1.6 - t) / 0.25 * Math.PI) * 0.25 : 0);
+    c.globalAlpha = Math.min(1, t * 2.5);
+    txt(c, `КОМБО x${g.comboBanner.n}!`, w / 2, h * 0.3, Math.round(fs * 2 * sc), '#ffb02e', 'center');
+    txt(c, 'больше монет за убийства', w / 2, h * 0.3 + fs * 2.2, Math.round(fs * 0.8), '#ffe9a0', 'center');
+    c.globalAlpha = 1;
+  }
 
   // minimap
   drawMinimap(g, c, w, S);
+  drawObjective(g, c, w, h, S, camX, camY);
 
   // boss bar
   const boss = g.enemies.find((e) => e.def.boss && !e.dead);
@@ -691,6 +770,44 @@ function drawUI(g: Game, camX: number, camY: number) {
   if (g.touch.on) drawTouch(g, c, w, h, fs);
   // mute indicator
   if (muted) txt(c, 'ЗВУК ВЫКЛ', w - 8 * S, 60 * S + 4 * S, Math.round(fs * 0.7), '#888', 'right');
+}
+
+// edge arrow pointing to the portal (or the boss room when known)
+function drawObjective(g: Game, c: CanvasRenderingContext2D, w: number, h: number, S: number, camX: number, camY: number) {
+  let tx = 0; let ty = 0; let col = '#6ab8ff'; let label = '';
+  if (g.portal) {
+    tx = g.portal.x; ty = g.portal.y; col = '#6ab8ff'; label = 'ПОРТАЛ';
+  } else {
+    const rooms = g.level.rooms;
+    const bossRoom = rooms.find((r) => r.type === 'boss' && r.state !== 'cleared');
+    if (!bossRoom) return;
+    const known = bossRoom.visited || (bossRoom.parent >= 0 && rooms[bossRoom.parent].visited) || rooms.some((o) => o.parent === bossRoom.id && o.visited);
+    if (!known) return;
+    tx = (bossRoom.x + bossRoom.w / 2) * T; ty = (bossRoom.y + bossRoom.h / 2) * T; col = '#ff5a5a'; label = 'БОСС';
+  }
+  const sx = tx - camX; const sy = ty - camY;
+  const m = 26 * S;
+  if (sx > m && sx < w - m && sy > m && sy < h - m) return; // target on screen
+  const cx = w / 2; const cy = h / 2;
+  const ang = Math.atan2(sy - cy, sx - cx);
+  const reach = Math.max(w, h);
+  const ex = Math.max(m, Math.min(w - m, cx + Math.cos(ang) * reach));
+  const ey = Math.max(m, Math.min(h - m, cy + Math.sin(ang) * reach));
+  const pulse = 0.7 + 0.3 * Math.sin(g.time * 6);
+  c.save();
+  c.translate(ex, ey);
+  c.rotate(ang);
+  c.globalAlpha = pulse;
+  c.fillStyle = col;
+  c.beginPath();
+  c.moveTo(10 * S, 0);
+  c.lineTo(-6 * S, -6 * S);
+  c.lineTo(-6 * S, 6 * S);
+  c.closePath();
+  c.fill();
+  c.restore();
+  c.globalAlpha = 1;
+  txt(c, label, ex, ey + 12 * S, Math.round(S * 3), col, 'center');
 }
 
 function drawMinimap(g: Game, c: CanvasRenderingContext2D, w: number, S: number) {
