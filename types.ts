@@ -1,0 +1,64 @@
+import type { WeaponDef, WeaponInst } from './weapons';
+
+export interface Bullet {
+  x: number; y: number; vx: number; vy: number;
+  dmg: number; r: number; life: number; maxLife: number;
+  friendly: boolean; style: string;
+  pierce: number; bounce: number; blast: number; burn: number; slow: number; homing: number; knock: number;
+  crit: boolean; hits: number[]; fuse: boolean; pull: number; tick: number;
+  ang: number; accel: number; friction: number;
+  boom: { phase: number; ox: number; oy: number; dist: number } | null;
+  wave: boolean;
+  spawn: number;
+}
+
+export interface EnemyDef {
+  id: string; name: string; hp: number; speed: number; r: number; sprite: string; ai: string;
+  contact: number; minFloor: number; weight: number; cost: number; coins: [number, number];
+  held?: string; fly?: boolean; scale?: number; boss?: boolean; immovable?: boolean;
+}
+
+export interface Enemy {
+  id: number; def: EnemyDef; x: number; y: number; vx: number; vy: number; mx: number; my: number;
+  hp: number; maxHp: number; r: number; t: number; st: string; stT: number; cd: number; cd2: number;
+  face: 1 | -1; flash: number; burn: number; burnT: number; slow: number; elite: boolean; spawn: number;
+  anim: number; aim: number; warn: number; z: number; alpha: number; room: number; dead: boolean;
+  contactCd: number; n: number; tx: number; ty: number; invuln: boolean; squash: number; seed: number;
+}
+
+export interface Player {
+  hero: HeroDef;
+  x: number; y: number; vx: number; vy: number;
+  hp: number; maxHp: number; armor: number; maxArmor: number; energy: number; maxEnergy: number;
+  weapons: [WeaponInst, WeaponInst | null]; cur: number;
+  aim: number; face: 1 | -1; walkT: number; moving: boolean;
+  invuln: number; armorT: number; armorTick: number; flash: number;
+  skillCd: number; dual: number; buff: number; dash: { t: number; dx: number; dy: number } | null;
+  charge: number; spin: number; swing: { t: number; max: number; dir: number; arc: number; ang: number; w: WeaponDef } | null;
+  kick: number; coins: number;
+  queue: { t: number; w: WeaponInst; frac: number }[];
+  mods: { dmg: number; rate: number; crit: number; speed: number; pierce: number; vamp: number; magnet: number; armorRegen: number };
+  clickT: number;
+}
+
+export interface HeroDef {
+  id: string; name: string; title: string; desc: string; skillName: string; skillDesc: string; skillCd: number;
+  hp: number; armor: number; energy: number; speed: number; weapons: [string, string | null]; color: string;
+}
+
+export interface Pickup { x: number; y: number; vx: number; vy: number; type: 'coin' | 'energy' | 'heart' | 'armor'; val: number; t: number }
+export interface WeaponDrop { x: number; y: number; def: WeaponDef; t: number }
+export interface Chest { x: number; y: number; tier: number; open: boolean; t: number }
+export interface Prop { x: number; y: number; tx: number; ty: number; kind: 'crate' | 'barrel' | 'pillar'; hp: number; flash: number }
+export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; grav: number; fric: number; glow?: boolean }
+export interface FloatText { x: number; y: number; text: string; color: string; t: number; vy: number; size: number }
+export interface Turret { x: number; y: number; t: number; cd: number; aim: number }
+
+export type Fx =
+  | { type: 'slash'; x: number; y: number; ang: number; arc: number; reach: number; dir: number; t: number; max: number; color: string }
+  | { type: 'beam'; x0: number; y0: number; x1: number; y1: number; w: number; t: number; max: number; color: string; core: string }
+  | { type: 'chain'; pts: { x: number; y: number }[]; t: number; max: number }
+  | { type: 'ring'; x: number; y: number; r0: number; r1: number; t: number; max: number; color: string }
+  | { type: 'blast'; x: number; y: number; r: number; t: number; max: number }
+  | { type: 'thrust'; x: number; y: number; ang: number; len: number; t: number; max: number }
+  | { type: 'warnline'; x: number; y: number; ang: number; len: number; t: number; max: number };

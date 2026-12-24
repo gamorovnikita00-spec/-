@@ -1,0 +1,327 @@
+import type { Game } from './engine';
+import type { Enemy } from './types';
+import { T } from './sprites';
+import { sfx } from './audio';
+
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const TAU = Math.PI * 2;
+
+function chase(e: Enemy, g: Game, speed: number, off = 0) {
+  const a = e.aim + off;
+  e.mx = Math.cos(a) * speed; e.my = Math.sin(a) * speed;
+  void g;
+}
+
+export function runAI(g: Game, e: Enemy, dt: number, spd: number) {
+  const p = g.player;
+  const dist = Math.hypot(p.x - e.x, p.y - e.y);
+  const sp = e.def.speed * spd * (e.elite ? 1.15 : 1);
+  const los = () => g.los(e.x, e.y - 2, p.x, p.y - 2);
+  e.stT -= dt; e.cd -= dt; e.cd2 -= dt;
+
+  switch (e.def.ai) {
+    case 'chaser': {
+      if (e.st === 'windup') {
+        e.warn = 0.1;
+        if (e.stT <= 0) { e.st = 'lunge'; e.stT = 0.28; e.n = e.aim; sfx('swing', 0.5); }
+      } else if (e.st === 'lunge') {
+        e.mx = Math.cos(e.n) * sp * 3.6; e.my = Math.sin(e.n) * sp * 3.6;
+        if (e.stT <= 0) { e.st = 'rest'; e.stT = 0.6; }
+      } else if (e.st === 'rest') {
+        if (e.stT <= 0) e.st = 'idle';
+      } else {
+        chase(e, g, sp);
+        if (dist < 44 && e.cd <= 0) { e.st = 'windup'; e.stT = 0.38; e.cd = 2.2; }
+      }
+      break;
+    }
+    case 'archer': {
+      const shootDelay = e.elite ? 1.4 : 2;
+      if (e.st === 'aim') {
+        e.warn = 0.1;
+        if (e.stT <= 0) {
+          sfx('bow', 0.5);
+          if (e.elite) for (let i = -1; i <= 1; i++) g.eshoot(e, e.aim + i * 0.22, 135, 'earrow');
+          else g.eshoot(e, e.aim, 135, 'earrow');
+          e.st = 'idle'; e.cd = shootDelay + Math.random() * 0.6;
+        }
+      } else {
+        if (dist < 80) chase(e, g, sp, Math.PI);
+        else if (dist > 140) chase(e, g, sp);
+        else chase(e, g, sp * 0.7, Math.PI / 2 * (Math.sin(e.seed + e.t * 0.7) > 0 ? 1 : -1));
+        if (e.cd <= 0 && dist < 200 && los()) { e.st = 'aim'; e.stT = 0.45; }
+      }
+      break;
+    }
+    case 'slime': {
+      if (e.st === 'hop') {
+        chase(e, g, sp * 2.3);
+        e.squash = 1;
+        if (e.stT <= 0) { e.st = 'wait'; e.stT = 0.45 + Math.random() * 0.3; }
+      } else {
+        e.squash = 0;
+        if (e.stT <= 0) { e.st = 'hop'; e.stT = 0.38; }
+      }
+      break;
+    }
+    case 'bat': {
+      const wob = Math.sin(e.t * 5 + e.seed) * 1.1;
+      if (e.st === 'retreat') {
+        chase(e, g, sp, Math.PI + wob * 0.5);
+        if (e.stT <= 0) e.st = 'idle';
+      } else {
+        chase(e, g, sp, wob);
+        if (dist < 14 && e.contactCd > 0.5) { e.st = 'retreat'; e.stT = 0.8; }
+      }
+      break;
+    }
+    case 'skeleton': {
+      if (e.st === 'aim') {
+        e.warn = 0.1;
+        if (e.stT <= 0) {
+          sfx('shoot2', 0.5);
+          const n = e.elite ? 5 : 3;
+          for (let i = 0; i < n; i++) g.eshoot(e, e.aim + (i - (n - 1) / 2) * 0.2, 110, 'bone');
+          e.st = 'idle'; e.cd = 2 + Math.random() * 0.6;
+        }
+      } else {
+        if (dist < 70) chase(e, g, sp, Math.PI);
+        else if (dist > 120) chase(e, g, sp);
+        else chase(e, g, sp * 0.6, Math.PI / 2);
+        if (e.cd <= 0 && los()) { e.st = 'aim'; e.stT = 0.5; }
+      }
+      break;
+    }
+    case 'bomber': {
+      if (e.st === 'fuse') {
+        e.warn = 0.1;
+        if (e.stT <= 0) { e.dead = false; g.explode(e.x, e.y, 36, 0, false, 0, 2); g.killEnemy(e, true); e.dead = true; }
+      } else {
+        chase(e, g, sp);
+        if (dist < 28) { e.st = 'fuse'; e.stT = 0.7; sfx('click'); }
+      }
+      break;
+    }
+    case 'boar': {
+      if (e.st === 'aim') {
+        e.warn = 0.1;
+        e.n = e.aim;
+        if (e.stT <= 0) { e.st = 'charge'; e.stT = 1.1; sfx('swing', 0.6); }
+      } else if (e.st === 'charge') {
+        e.mx = Math.cos(e.n) * 210 * spd; e.my = Math.sin(e.n) * 210 * spd;
+        const ex = e.x; const ey = e.y;
+        const nx = ex + Math.cos(e.n) * 6; const ny = ey + Math.sin(e.n) * 6;
+        if (g.blockedAt(nx, ny) || e.stT <= 0) {
+          e.st = 'stun'; e.stT = 1.0; g.shake(2); g.pfx(e.x, e.y, 8, '#cfc7b0', 60, 0.4, 2);
+        }
+        if (Math.random() < 0.6) g.parts.push({ x: e.x, y: e.y + 4, vx: rnd(-10, 10), vy: rnd(-10, 0), life: 0.3, max: 0.3, color: '#cfc7b0', size: 2, grav: 0, fric: 2 });
+      } else if (e.st === 'stun') {
+        if (e.stT <= 0) { e.st = 'idle'; e.cd = 1.2; }
+      } else {
+        chase(e, g, sp * 0.8);
+        if (e.cd <= 0 && dist < 170 && dist > 40 && los()) {
+          e.st = 'aim'; e.stT = 0.7;
+          g.fxs.push({ type: 'warnline', x: e.x, y: e.y, ang: e.aim, len: 150, t: 0, max: 0.7 });
+        }
+      }
+      break;
+    }
+    case 'mage': {
+      if (e.st === 'fade') {
+        e.alpha = Math.max(0, e.stT / 0.35);
+        e.invuln = true;
+        if (e.stT <= 0) {
+          const r = g.level.rooms[e.room];
+          for (let i = 0; i < 20; i++) {
+            const a = Math.random() * TAU; const d = rnd(70, 120);
+            const x = p.x + Math.cos(a) * d; const y = p.y + Math.sin(a) * d;
+            if (!g.boxBlocked(x, y, 6) && x > r.x * T + 20 && x < (r.x + r.w) * T - 20 && y > r.y * T + 20 && y < (r.y + r.h) * T - 20) { e.x = x; e.y = y; break; }
+          }
+          e.st = 'cast'; e.stT = 0.55; g.pfx(e.x, e.y, 10, '#d24a68', 60, 0.4, 2, 0, true);
+        }
+      } else if (e.st === 'cast') {
+        e.alpha = Math.min(1, 1 - e.stT / 0.55 + 0.3);
+        e.invuln = false;
+        e.warn = 0.1;
+        if (e.stT <= 0) {
+          sfx('magic', 0.6);
+          if (Math.random() < 0.5) g.ring(e, e.elite ? 14 : 10, 85, 'eorb', Math.random() * TAU);
+          else for (let i = -2; i <= 2; i++) g.eshoot(e, e.aim + i * 0.18, 115, 'eorb');
+          e.alpha = 1; e.st = 'idle'; e.cd = 2.4;
+        }
+      } else {
+        e.alpha = 1;
+        if (dist < 90) chase(e, g, sp, Math.PI);
+        if (e.cd <= 0) { e.st = 'fade'; e.stT = 0.35; }
+      }
+      break;
+    }
+    case 'turret': {
+      if (e.st === 'burst') {
+        if (e.cd2 <= 0) {
+          g.eshoot(e, e.aim, 120, 'eorb');
+          sfx('shoot2', 0.4);
+          e.n--; e.cd2 = 0.16;
+          if (e.n <= 0) { e.st = 'idle'; e.cd = e.elite ? 1.6 : 2.4; }
+        }
+      } else if (e.cd <= 0 && los()) { e.st = 'burst'; e.n = e.elite ? 5 : 3; e.cd2 = 0.3; e.warn = 0.3; }
+      break;
+    }
+    case 'ogre': {
+      if (e.st === 'slam') {
+        e.warn = 0.1;
+        if (e.stT <= 0) {
+          g.ring(e, 16, 80, 'eorb', Math.random() * TAU);
+          g.shake(4); sfx('slam', 0.8);
+          g.fxs.push({ type: 'ring', x: e.x, y: e.y, r0: 4, r1: 40, t: 0, max: 0.3, color: '#ffffff' });
+          e.st = 'idle'; e.cd = 3.2;
+        }
+      } else {
+        chase(e, g, sp);
+        if (e.cd <= 0 && dist < 120) { e.st = 'slam'; e.stT = 0.8; }
+      }
+      break;
+    }
+    case 'slimeKing': bossSlime(g, e, dt, dist, sp); break;
+    case 'lich': bossLich(g, e, dt, dist, sp); break;
+  }
+}
+
+// ----------------------------------------------------------------------------
+function bossSlime(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
+  const p = g.player;
+  const rage = e.hp < e.maxHp * 0.5;
+  e.z = 0;
+  switch (e.st) {
+    case 'idle':
+      e.squash = 0;
+      e.mx = Math.cos(e.aim) * sp; e.my = Math.sin(e.aim) * sp;
+      if (e.stT <= 0) {
+        const seq = rage ? ['jump', 'spray', 'jump', 'summon', 'spray'] : ['jump', 'spray', 'jump', 'summon'];
+        const next = seq[e.n % seq.length]; e.n++;
+        e.st = next === 'jump' ? 'jwind' : next; e.stT = next === 'jump' ? 0.6 : next === 'spray' ? 1.5 : 0.9;
+        e.cd2 = 0;
+        if (next === 'summon') { e.warn = 0.9; sfx('spawn'); }
+      }
+      break;
+    case 'jwind':
+      e.squash = 1; e.warn = 0.1;
+      if (e.stT <= 0) { e.st = 'jump'; e.stT = 0.75; e.tx = p.x; e.ty = p.y; e.vx = (p.x - e.x) / 0.75; e.vy = (p.y - e.y) / 0.75; sfx('swing', 0.6); }
+      break;
+    case 'jump': {
+      const prog = 1 - e.stT / 0.75;
+      e.z = Math.sin(Math.min(1, prog) * Math.PI) * 26;
+      e.mx = e.vx; e.my = e.vy; e.vx = e.vx; // keep velocity (applied as knock vel); damp handled below
+      e.vx = 0; e.vy = 0;
+      e.mx = (e.tx - e.x) / Math.max(0.05, e.stT); e.my = (e.ty - e.y) / Math.max(0.05, e.stT);
+      if (e.stT <= 0) {
+        e.z = 0;
+        g.shake(7); sfx('slam');
+        g.ring(e, rage ? 22 : 16, 72, 'eslime', Math.random() * TAU);
+        g.fxs.push({ type: 'ring', x: e.x, y: e.y, r0: 6, r1: 56, t: 0, max: 0.35, color: '#bdf9bf' });
+        g.pfx(e.x, e.y, 24, '#5fd36b', 120, 0.6, 2, 100);
+        if (Math.hypot(p.x - e.x, p.y - e.y) < e.r + 6) g.hurtPlayer(2, e.x, e.y);
+        e.st = 'idle'; e.stT = 0.9;
+      }
+      break;
+    }
+    case 'spray':
+      e.warn = 0.05;
+      if (e.cd2 <= 0 && e.stT > 0.1) {
+        e.cd2 = 0.45;
+        const n = rage ? 11 : 8;
+        for (let i = 0; i < n; i++) g.eshoot(e, e.aim + (i - (n - 1) / 2) * 0.17, 100, 'eslime', 1, 3);
+        sfx('shoot3', 0.6);
+      }
+      if (e.stT <= 0) { e.st = 'idle'; e.stT = 0.8; }
+      break;
+    case 'summon':
+      if (e.stT <= 0) {
+        const room = g.level.rooms[e.room];
+        const alive = g.enemies.filter((x) => !x.dead && x.def.id === 'slimeS').length;
+        if (alive < 6) {
+          for (let i = 0; i < 3; i++) {
+            const pos = g.freeSpot(room, 40, 3);
+            const c = g.spawnEnemy('slimeS', pos.x, pos.y, e.room); c.spawn = 0.6;
+          }
+        }
+        e.st = 'idle'; e.stT = 1;
+      }
+      break;
+  }
+  void dist; void dt;
+}
+
+function bossLich(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
+  const rage = e.hp < e.maxHp * 0.5;
+  e.z = 6 + Math.sin(e.t * 2) * 3;
+  switch (e.st) {
+    case 'idle':
+      e.alpha = 1; e.invuln = false;
+      if (dist < 90) { e.mx = -Math.cos(e.aim) * sp; e.my = -Math.sin(e.aim) * sp; }
+      else if (dist > 150) { e.mx = Math.cos(e.aim) * sp; e.my = Math.sin(e.aim) * sp; }
+      if (e.stT <= 0) {
+        const seq = ['volley', 'spiral', 'summon', 'rings'];
+        const next = seq[e.n % seq.length]; e.n++;
+        e.st = next;
+        e.stT = next === 'volley' ? 2 : next === 'spiral' ? 2.6 : next === 'summon' ? 1.0 : 2.0;
+        e.cd2 = 0.2; e.tx = 0;
+        e.warn = 0.4;
+      }
+      break;
+    case 'volley':
+      if (e.cd2 <= 0 && e.stT > 0.2) {
+        e.cd2 = 0.55;
+        const n = rage ? 9 : 7;
+        for (let i = 0; i < n; i++) g.eshoot(e, e.aim + (i - (n - 1) / 2) * 0.2, 120, 'eorb');
+        sfx('magic', 0.6);
+      }
+      if (e.stT <= 0) { e.st = 'fade'; e.stT = 0.4; }
+      break;
+    case 'spiral':
+      if (e.cd2 <= 0) {
+        e.cd2 = rage ? 0.07 : 0.1; e.tx += 0.33;
+        for (let k = 0; k < (rage ? 3 : 2); k++) g.eshoot(e, e.tx + k * (TAU / (rage ? 3 : 2)), 92, 'eorb');
+        sfx('shoot2', 0.25);
+      }
+      if (e.stT <= 0) { e.st = 'fade'; e.stT = 0.4; }
+      break;
+    case 'summon':
+      if (e.stT <= 0) {
+        const room = g.level.rooms[e.room];
+        if (g.enemies.filter((x) => !x.dead && x.def.id === 'skeleton').length < 4) {
+          for (let i = 0; i < 2; i++) {
+            const pos = g.freeSpot(room, 50, 3);
+            const c = g.spawnEnemy('skeleton', pos.x, pos.y, e.room); c.spawn = 0.8;
+          }
+        }
+        sfx('spawn');
+        e.st = 'fade'; e.stT = 0.4;
+      }
+      break;
+    case 'rings':
+      if (e.cd2 <= 0 && e.stT > 0.2) {
+        e.cd2 = 0.55; e.tx += 0.17;
+        g.ring(e, rage ? 24 : 18, 88, 'eorb', e.tx);
+        sfx('thump', 0.5);
+      }
+      if (e.stT <= 0) { e.st = 'fade'; e.stT = 0.4; }
+      break;
+    case 'fade': {
+      e.alpha = Math.max(0, e.stT / 0.4); e.invuln = true;
+      if (e.stT <= 0) {
+        const room = g.level.rooms[e.room];
+        const pos = g.freeSpot(room, 70, 3);
+        e.x = pos.x; e.y = pos.y;
+        g.pfx(e.x, e.y, 14, '#8a66d8', 80, 0.5, 2, 0, true);
+        e.st = 'appear'; e.stT = 0.4;
+      }
+      break;
+    }
+    case 'appear':
+      e.alpha = Math.min(1, 1 - e.stT / 0.4);
+      if (e.stT <= 0) { e.st = 'idle'; e.stT = 0.7; e.invuln = false; e.alpha = 1; }
+      break;
+  }
+  void dt;
+}

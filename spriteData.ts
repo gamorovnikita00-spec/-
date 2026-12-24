@@ -1,0 +1,421 @@
+// Pure pixel-art data. Rows with half the sprite width are mirrored automatically.
+export type Pal = Record<string, string>;
+export interface SpriteSrc {
+  w: number;
+  frames: string[][];
+  pal: Pal;
+  outline?: string | null;
+  mirror?: boolean;
+}
+
+export const OUTLINE = '#10101a';
+
+// ---------- humanoid helper (top 12 rows + 4 rows of legs) ----------
+const LEG_IDLE = ['....qpp.', '....qpp.', '....fff.', '...ffff.'];
+const LEG_W1 = ['....qpp..ppq....', '....qpp...ff....', '....fff.........', '...ffff.........'];
+const LEG_W2 = ['....qpp..ppq....', '....ff...ppq....', '.........fff....', '.........ffff...'];
+
+function humanoid(top: string[], pal: Pal): SpriteSrc {
+  return {
+    w: 16,
+    frames: [top.concat(LEG_IDLE), top.concat(LEG_W1), top.concat(LEG_W2)],
+    pal,
+  };
+}
+
+// ---------- HEROES ----------
+const knight = humanoid(
+  [
+    '......rr', '.....rrr', '....bbaa', '...baaaa', '...bkkkk', '...bkwkk',
+    '...bbaaa', '..ccbbbb', '.ccbbaag', '.sccbbag', '.sc.bbbb', '....cccg',
+  ],
+  { r: '#e0463f', a: '#e4ebf7', b: '#92a3c2', c: '#56627f', k: '#1d2233', w: '#ffffff', g: '#ffc83d', s: '#f1c398', p: '#48526e', q: '#363e55', f: '#262b3d' },
+);
+
+const rogue = humanoid(
+  [
+    '.....ggg', '....gGGG', '...gGGGH', '...gGkkk', '...gksss', '...gkess',
+    '...grrrr', '..gGrRrr', '.gGGgrRr', '.sgGGgdd', '.sgGGgGG', '..gGGGGG',
+  ],
+  { g: '#285a3b', G: '#3c8657', H: '#6cc084', s: '#f0c08c', k: '#17241c', e: '#ffe14a', r: '#d04a3f', R: '#8a2a2a', d: '#7a5530', p: '#2d3140', q: '#202330', f: '#14161c' },
+);
+
+const engineer = humanoid(
+  [
+    '......oo', '.....ooo', '....oooo', '..OOOOOO', '...mmmmm', '...mdcdd',
+    '...mmmmm', '..MMMmmm', '.mMoooyy', '.mMooyyy', '.dM.oooo', '....MMMM',
+  ],
+  { o: '#ff9a2e', O: '#c96a14', m: '#b3bdd0', M: '#6f7a90', d: '#262b3a', c: '#52f0ff', y: '#ffd93d', p: '#7f8aa0', q: '#566074', f: '#2b3040' },
+);
+
+const wizardTop = [
+  '.......d', '......dp', '.....dpp', '....dppP', '...dpppy', '.ddddddd', '....dsss', '....sess',
+  '...dWWWW', '..ppWWWV', '.ppPpWWV', '.spPppyy', '..ppPppp', '..pppPpp',
+];
+const wizard: SpriteSrc = {
+  w: 16,
+  frames: [
+    wizardTop.concat(['.dpppppp', '.dddddpp']),
+    wizardTop.concat(['..dppppp', '..ddpppp']),
+    wizardTop.concat(['.dpppppp', '.dddddpp']),
+  ],
+  pal: { d: '#3a2270', p: '#6a3fb5', P: '#9a78e8', y: '#ffc83d', W: '#ececf4', V: '#b4b4c8', s: '#f1c398', e: '#1a1a2a' },
+};
+
+// ---------- ENEMIES ----------
+const goblin = humanoid(
+  [
+    '......GG', '.....Ggg', '..g.Gggg', '.ggggggg', '..gggegg', '...GgGxG',
+    '....GGGG', '...wwwww', '..gwwWww', '..gwwWww', '..g.bbbb', '....wwww',
+  ],
+  { g: '#74c452', G: '#41902f', e: '#ffe14a', x: '#f5f5e0', w: '#8a5a2b', W: '#5c3a1c', b: '#3a2410', p: '#5c3a1c', q: '#44290f', f: '#2b1a0a' },
+);
+
+const archer = humanoid(
+  [
+    '.....hhh', '....hhhH', '...hhHHH', '...hHGGG', '...hGegg', '...hGgxg',
+    '...hhGGG', '..hhhhhh', '.ghhHhhh', '.ghhHhbb', '..g.hhhh', '....hhhh',
+  ],
+  { h: '#a47c4a', H: '#6e5230', g: '#74c452', G: '#41902f', e: '#ffe14a', x: '#f5f5e0', b: '#3a2a18', p: '#5a4428', q: '#3f2e1a', f: '#2a1d10' },
+);
+
+const skeleton = humanoid(
+  [
+    '......ww', '.....www', '....wwww', '....wkrw', '....wwWW', '....wkwk',
+    '.......W', '..wwwWwk', '.w.wkWwk', '.w.wWkWk', '.w..wkwk', '....wwWW',
+  ],
+  { w: '#f0ebdc', W: '#b9b29c', k: '#1b1b24', r: '#ff4a4a', p: '#e0dac6', q: '#b9b29c', f: '#cfc9b4' },
+);
+
+const mageTop = [
+  '.....ddd', '....dRRR', '...dRRrr', '...dRkkk', '...dkekk', '...drkkk', '..dRrrrr', '.dRRrrdd',
+  '.drrrrRd', '.drrrdRR', '.drrrree', '..drrrrr', '..drrrrr', '..drrrdd',
+];
+const mage: SpriteSrc = {
+  w: 16,
+  frames: [
+    mageTop.concat(['.dRrrrrr', '.dddrrrr']),
+    mageTop.concat(['..dRrrrr', '..ddrrrr']),
+    mageTop.concat(['.dRrrrrr', '.dddrrrr']),
+  ],
+  pal: { d: '#3d0f1f', R: '#d24a68', r: '#8a1f3d', k: '#150810', e: '#ffd23f' },
+};
+
+const slime: SpriteSrc = {
+  w: 16,
+  frames: [[
+    '........', '........', '........', '........', '........', '....gggg', '..ggllgg', '.gglgggg',
+    '.ggggggg', '.gggwwgg', '.gggwegg', '.ggGGGGG', 'gggggggg', 'gggggggg', 'Gggggggg', 'GGGGGGGG',
+  ]],
+  pal: { g: '#5fd36b', G: '#2f8f48', l: '#bdf9bf', w: '#ffffff', e: '#16251a' },
+};
+
+const batA = [
+  '........', '........', 'p.....d.', 'pp....dp', 'ppp..ddp', 'pPppdppp', 'pPPppepp', '.pPppppp',
+  '...pppfp', '....pppp', '.....ppd', '......dd', '........', '........', '........', '........',
+];
+const batB = [
+  '........', '........', '........', '......dp', '.....dpp', '...pdppp', '..ppPepp', '.pppppPp',
+  'pPppppfp', 'pp..pppp', 'p....ppd', '......dd', '........', '........', '........', '........',
+];
+const bat: SpriteSrc = { w: 16, frames: [batA, batB], pal: { p: '#8a45b8', P: '#b57be0', d: '#45215c', e: '#ff4a4a', f: '#ffffff' } };
+
+const boar: SpriteSrc = {
+  w: 16,
+  frames: [[
+    '........', '........', '..BB....', '.BbbBbbb', '.bbbbbbb', '.bbbebbb', '.bbbbbbb', '..bbnnnn',
+    '..tbnknn', '..tbnnnn', '..bbBBBB', '.bbbbbbb', 'bbBbbbbb', 'bbbbbbbb', '.dd..dd.', '.dd..dd.',
+  ]],
+  pal: { b: '#9a6440', B: '#654028', t: '#f4eed8', e: '#ffdd33', n: '#e8a0a0', k: '#3a1a1a', d: '#2a1a10' },
+};
+
+const bomber: SpriteSrc = {
+  w: 16,
+  frames: [[
+    '.......ss.......', '.......f', '.......f', '....kkkk', '..kkKKKK', '.kkKhhKK', '.kKhkkkk', '.kkkekkk',
+    '.kkkkkkk', '.kkkxkxk', '.kkkkkkk', '..kkkkkk', '...kkkkk', '....kkkk', '...oo...', '...oo...',
+  ]],
+  pal: { k: '#2d3043', K: '#4b5070', h: '#8a91b8', e: '#ff5a3a', x: '#f4f4e8', f: '#c9a15a', s: '#ffd23f', o: '#d98a2a' },
+};
+
+const turret: SpriteSrc = {
+  w: 16,
+  frames: [[
+    '........', '........', '........', '........', '........', '....mmmm', '..mmllmm', '.mmlmmMM',
+    '.mmmMeee', '.mmmMMee', '.mmmmMMM', '.MMMMMMM', 'MMddMMMM', 'MddddddM', 'dddddddd', 'dddddddd',
+  ]],
+  pal: { m: '#8791ad', M: '#59627e', l: '#c2cbe0', d: '#272c40', e: '#ff4a4a' },
+};
+
+const ogre: SpriteSrc = {
+  w: 20,
+  frames: [
+    [
+      '..........', '....GGGGGG', '...Ggggggg', '..Gggggggg', '..gggeGggg', '..ggGGgggg', '..gxgGGGGG', '....ggGggg',
+      '..ccccGggg', '.gcccccccc', 'gGccGcccbb', 'gGcccGcccc', 'ggcccccccb', '.gccbbbbbb', '..cccccbbb', '..cccccccc',
+      '..ddddd..g', '..ddddd...', '.dddddd...', '.dddddd...',
+    ],
+  ],
+  pal: { g: '#8fa05c', G: '#5c6a38', e: '#ffdd33', x: '#f4eed8', c: '#8a5a2b', b: '#d8a64a', d: '#3a2410' },
+};
+
+// ---------- BOSSES (24 wide) ----------
+const slimeKing: SpriteSrc = {
+  w: 24,
+  frames: [[
+    '............', '............', '...y...y...y', '...yy..yy.yy', '...yYyyYyyYy', '...yyyyyyyyy',
+    '.....gggggll', '...ggglllggg', '..gglllggggg', '.ggllggggggg', '.ggggggggggg', 'gggggggggggg',
+    'ggggwwwwgggg', 'ggggwweegggg', 'gggggggggggg', 'gggggGGGGGGG', 'ggggggGxGxGx', 'ggggggGGGGGG',
+    'gggggggggggg', 'gggggggggggg', 'Gggggggggggg', 'GGGGGGGGGGGG', '............', '............',
+  ]],
+  pal: { g: '#5fd36b', G: '#2f8f48', l: '#bdf9bf', w: '#ffffff', e: '#16251a', y: '#ffc83d', Y: '#e0462f', x: '#f4f4e8' },
+};
+
+const lich: SpriteSrc = {
+  w: 24,
+  frames: [
+    [
+      '....y...y..y', '....yy..yyyy', '....yYyyYyYy', '....yyyyyyyy', '....ddddwwww', '...dddwwwwww',
+      '..dddwwwwwww', '..dddwkkkwww', '..dddwkkrwww', '..dddwwwwwkk', '..dddwwkwkwk', '...ddwwwwwww',
+      '.dpppppdddpp', 'dpPpppppdppp', 'wpPppppppppp', '.dpPpppppppp', '.dpppPpppppp', '..dpppPppppp',
+      '..dppppppppp', '...dpppppppp', '...dpppdpppp', '....dpp.dppp', '.....d...dpp', '............',
+    ],
+    [
+      '....y...y..y', '....yy..yyyy', '....yYyyYyYy', '....yyyyyyyy', '....ddddwwww', '...dddwwwwww',
+      '..dddwwwwwww', '..dddwkkkwww', '..dddwkkrwww', '..dddwwwwwkk', '..dddwwkwkwk', '...ddwwwwwww',
+      '.dpppppdddpp', 'dpPpppppdppp', 'wpPppppppppp', '.dpPpppppppp', '.dpppPpppppp', '..dpppPppppp',
+      '..dppppppppp', '...dpppppppp', '....dpdppppp', '.....dp.dppp', '......d..dpp', '............',
+    ],
+  ],
+  pal: { y: '#ffc83d', Y: '#e0462f', d: '#241448', p: '#5a36a0', P: '#8a66d8', w: '#ece8d8', k: '#12091f', r: '#5cf2ff' },
+};
+
+// ---------- PROPS ----------
+const crate: SpriteSrc = {
+  w: 16,
+  frames: [[
+    'WWWWWWWW', 'WwwwwwwW', 'WwWwwwww', 'WwwWwwww', 'WwwwWwww', 'WwwwwWww', 'WwwwwwWw', 'WwwwwwwW',
+    'WwwwwwWw', 'WwwwwWww', 'WwwwWwww', 'WwwWwwww', 'WwWwwwww', 'WwwwwwwW', 'WWWWWWWW',
+  ]],
+  pal: { W: '#5c3a1c', w: '#b07a3e' },
+  outline: null,
+};
+
+const barrel: SpriteSrc = {
+  w: 16,
+  frames: [[
+    '..kkkkkk', '.krrrrrr', '.krRrrrr', '.kkkkkkk', '.kyykyyk', '.kykyky.', '.kkkkkkk', '.krrrrrr',
+    '.krRrrrr', '.krrrrrr', '.kkkkkkk', '.krrrrrr', '..kkkkkk',
+  ]],
+  pal: { k: '#2a1414', r: '#c93a30', R: '#f06a50', y: '#ffd23f' },
+  outline: null,
+};
+
+const pillar: SpriteSrc = {
+  w: 16,
+  frames: [[
+    'kkkkkkkk', 'kLLLLLLL', 'kLssssss', 'kkkkkkkk', '.kssLsss', '.kssLsSS', '.kssLsSS', '.kssLsSS',
+    '.kssLsSS', '.kssLsSS', '.kssLsSS', '.kssLsSS', '.kssLsSS', '.kssLsSS', 'kkkkkkkk', 'kLLLLLLL',
+    'kLssssss', 'kssssSSS', 'kkkkkkkk',
+  ]],
+  pal: { k: '#1d2030', L: '#a2a8c8', s: '#767da0', S: '#555c80' },
+  outline: null,
+};
+
+function chest(main: string, dark: string, trim: string): SpriteSrc {
+  return {
+    w: 16,
+    frames: [
+      [
+        '..kkkkkk', '.kwwwwww', 'kwwWwwww', 'kwwwwwww', 'kkkkkkkk', 'kwwwwyyy', 'kwwwwyyl', 'kwwwwwww',
+        'kwwwwwww', 'kkkkkkkk',
+      ],
+      [
+        '..kkkkkk', '.kwwwwww', 'kwwWwwww', 'kkkkkkkk', 'kddddddd', 'kdyyyyyy', 'kwwwwwww', 'kwwwwwww',
+        'kwwwwwww', 'kkkkkkkk',
+      ],
+    ],
+    pal: { k: '#1a0f08', w: main, W: dark, y: trim, l: '#ffffff', d: '#2a1608' },
+    outline: null,
+  };
+}
+
+const heart: SpriteSrc = {
+  w: 8,
+  frames: [['.rr.', 'rhrr', 'rrrr', '.rrr', '..rr', '...r']],
+  pal: { r: '#ff4a5a', h: '#ffc4cc' },
+};
+
+// ---------- WEAPONS (not mirrored) ----------
+const WP: Pal = {
+  k: '#1d1f2b', d: '#3a3f55', m: '#6d7690', l: '#aab4cc', h: '#eef3ff', w: '#8a5a2b', W: '#5c3a1c',
+  r: '#e0463f', R: '#8f2424', y: '#ffc83d', Y: '#b8892a', g: '#4cc36b', G: '#3b7a3f', b: '#4aa8ff',
+  B: '#2468b8', c: '#5ef2ff', p: '#b66cff', P: '#6a3fb5', o: '#ff9a3c', e: '#ffffff', O: '#c96a14',
+};
+
+const wsrc = (rows: string[]): SpriteSrc => ({ w: 0, frames: [rows], pal: WP, mirror: false });
+
+export const WEAPON_SPRITES: Record<string, SpriteSrc> = {
+  pistol: wsrc(['..llllll.', '..mmmmmmm', '..dddddd.', '..ww.....', '..ww.....']),
+  revolver: wsrc(['..llllllll.', '..mmmmmmmmm', '..ddyydddd.', '..wwdd.....', '..www......', '..ww.......']),
+  smg: wsrc(['..llllllllll.', '..mmmmmmmmmmm', '..ddmmddddd..', '..wwd.dd.....', '..ww..dd.....', '.......dd....']),
+  rifle: wsrc([
+    'wwww.llllllllllllll', 'wwwwmmmmmmmmmmmmmmm', '.wwwddddmmddddddd..', '....wwd.dd.........',
+    '....ww..dd.........', '.........d.........',
+  ]),
+  shotgun: wsrc(['wwwwlllllllllllllll', 'wwwwmmmmmmmmmmmmmmm', '.wwwddddWWWWdddddd.', '..wwd..............', '..ww...............']),
+  boomstick: wsrc([
+    'wwwllllllllllllll', 'wwwmmmmmmmmmmmmmm', 'wwwddddddddddddd.', 'wwwllllllllllllll', '.wwmmmmmmmmmmmmmm',
+    '..ww.............', '..w..............',
+  ]),
+  sniper: wsrc([
+    '.......ddddd...........', 'wwwww..dcccd...........', 'wwwwwdddddddddddddddd..', 'wwwwwlllllllllllllllllll',
+    'wwwwwmmmmmmmmmmmmmmmmmmm', '.wwwwddddddddddddddddddd', '...wwd..d...............', '...ww...................',
+  ]),
+  minigun: wsrc([
+    '...ddddddddddddddd.', '..ddmmmmmmmmmmmmmml', '.yyddllllllllllllll', 'yyyddmmmmmmmmmmmmml',
+    '.yyddllllllllllllll', '..ddmmmmmmmmmmmmmml', '...wwdddddddddddd..', '...ww..............',
+  ]),
+  rocket: wsrc([
+    '....................rr', '..GGGGGGGGGGGGGGGGrrRr', '.GgggggggggggggggggRRr', '.GGGGGGGGGGGGGGGGGrrRr',
+    '..ddww..d.............', '...ww.................',
+  ]),
+  grenade: wsrc(['..lllllllll.', '.dmmmmmmmmmm', '.ddyyyyydddd', '.dmmmmmmmmmd', '..wwdd......', '..ww........']),
+  laser: wsrc([
+    '........lllllllllll.', '..lllllhhhhhhhhhhhhc', '.llmmmmmcccccccccmmc', '..dddddddddmmmmmmmm.',
+    '...wwd.dd...........', '...ww...............',
+  ]),
+  railgun: wsrc([
+    '...pp.pp.pp.pp.pp.pp..', '..llllllllllllllllllll', '.dmmmcccccccccccccmmml', '..llllllllllllllllllll',
+    '..dddd..ww.ddd........', '......wwd.............',
+  ]),
+  flame: wsrc([
+    '..RRRR..........', '.RrrrRdddddddmoo', '.RrrrRmmmmmmmmoy', '.RRRRRddddddddoo', '..wwd.dd........',
+    '..ww............',
+  ]),
+  frost: wsrc([
+    '...llllllbbc..', '..mmmmmmmbcce.', '..ddddddbbcc..', '..wwd.dddb....', '..ww..........',
+  ]),
+  tesla: wsrc([
+    '..........yy..', '.........yceey', '..dddddddmyceey', '.dmmmmmmmmyceey', '..dddddddmyyyy.', '..wwd...........',
+    '..ww............',
+  ]),
+  ricochet: wsrc(['..llllllll.', '..mmmmmmmmg', '..ddddddggg', '..wwd.dgg..', '..ww.......']),
+  void: wsrc([
+    '..........ppp...', '..dddddd.pPPPp..', '.dmmmmmmpPkkPp..', '..dddddd.pPPPp..', '..wwd.....ppp...', '..ww............',
+  ]),
+  bow: wsrc([
+    'eww...', 'e.ww..', 'e..ww.', 'e...w.', 'e...ww', 'e....w', 'e....w', 'e....w', 'e....w', 'e...ww',
+    'e...w.', 'e..ww.', 'e.ww..', 'eww...',
+  ]),
+  crossbow: wsrc([
+    '.......ww...', '.......w.w..', '.......w..w.', 'wwwwddddlmmmm', '.......w..w.', '.......w.w..', '.......ww...',
+    '..ww.........',
+  ]),
+  staff: wsrc([
+    '.................pp.', '................pcep', 'wwwwwwwwwwwwwwwpcep', '................pcep', '.................pp.',
+  ]),
+  firestaff: wsrc([
+    '.................oo.', '................oyyo', 'wwwwwwwwwwwwwwwoyyo', '................oyyo', '.................oo.',
+  ]),
+  sword: wsrc([
+    '....y................', 'ww..yy.lllllllllllll.', 'wwwyyyhhhhhhhhhhhhhhhl', 'ww..yy.lllllllllllll.', '....y................',
+  ]),
+  dagger: wsrc(['..y.............', 'wwyyhhhhhhhhhl..', '..y.............']),
+  katana: wsrc([
+    'ddddyyhhhhhhhhhhhhhhhhhhhh', 'ddddyyllllllllllllllllllll', '.....y.....................',
+  ]),
+  spear: wsrc([
+    '.................ll.....', 'wwwwwwwwwwwwwwwwlhhll...', 'WWWWWWWWWWWWWWWWlhhhhhhl', 'wwwwwwwwwwwwwwwwlhhll...',
+    '.................ll.....',
+  ]),
+  axe: wsrc([
+    '..............llll.', '.............lhhhhl', 'wwwwwwwwwwwwwlhhhll', 'WWWWWWWWWWWWWlhhhll', '.............lhhhhl',
+    '..............llll.',
+  ]),
+  hammer: wsrc([
+    '..................mmmm', 'wwwwwwwwwwwwwwwmllllm', 'WWWWWWWWWWWWWWWmllllm', 'wwwwwwwwwwwwwwwmllllm',
+    '..................mmmm',
+  ]),
+  wrench: wsrc([
+    '..............mm.mm', 'wwwwwwwwwwwwmmmmmmm', 'WWWWWWWWWWWWmmmmmmm', '..............mm.mm',
+  ]),
+  flamesword: wsrc([
+    '....y...............oo', 'ww..yy.rrrrrrrrrrroooo', 'wwwyyyoooooooyyyyyyyyo', 'ww..yy.rrrrrrrrrrroooo',
+    '....y...............oo',
+  ]),
+  boomerang: wsrc([
+    '.......ww', '......www', '.....wwW.', '....wwW..', '...wwW...', '....wwW..', '.....wwW.', '......www', '.......ww',
+  ]),
+  club: wsrc(['wwwwwwwwWWW', 'wwwwwwwwWWWW', 'WWWWWWWWWWW']),
+  bone: wsrc(['e..........e', 'eeeeeeeeeeee', 'e..........e']),
+};
+// bone uses a different palette (bone colour)
+WEAPON_SPRITES.bone.pal = { ...WP, e: '#f0ebdc' };
+
+export const HERO_SPRITES: Record<string, SpriteSrc> = { knight, rogue, wizard, engineer };
+export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich };
+export const PROP_SPRITES: Record<string, SpriteSrc> = {
+  crate, barrel, pillar, heart,
+  chest0: chest('#a8743a', '#7a5028', '#ffd23f'),
+  chest1: chest('#8aa0c8', '#5a6e96', '#e8f0ff'),
+  chest2: chest('#c9a04a', '#8a6a24', '#ff6a3a'),
+};
+
+// ---------- rasterizer (pure, works in node and in browser) ----------
+export interface Raster { w: number; h: number; px: Uint8ClampedArray }
+
+function hex(c: string): [number, number, number] {
+  const n = parseInt(c.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+export function expandRows(src: SpriteSrc, rows: string[]): string[] {
+  const mirror = src.mirror !== false;
+  const W = mirror ? src.w : Math.max(...rows.map((r) => r.length));
+  return rows.map((r) => {
+    if (mirror && r.length * 2 === W) return r + r.split('').reverse().join('');
+    if (r.length === W) return r;
+    if (r.length < W) return r + '.'.repeat(W - r.length);
+    return r.slice(0, W);
+  });
+}
+
+export function raster(src: SpriteSrc, frame: number): Raster {
+  const rows = expandRows(src, src.frames[frame]);
+  const bw = rows[0].length;
+  const bh = rows.length;
+  const outline = src.outline === undefined ? OUTLINE : src.outline;
+  const pad = outline ? 1 : 0;
+  const w = bw + pad * 2;
+  const h = bh + pad * 2;
+  const px = new Uint8ClampedArray(w * h * 4);
+  const solid = new Uint8Array(w * h);
+  for (let y = 0; y < bh; y++) {
+    for (let x = 0; x < bw; x++) {
+      const ch = rows[y][x];
+      const col = src.pal[ch];
+      if (ch === '.' || !col) continue;
+      const [r, g, b] = hex(col);
+      const i = ((y + pad) * w + x + pad) * 4;
+      px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255;
+      solid[(y + pad) * w + x + pad] = 1;
+    }
+  }
+  if (outline) {
+    const [r, g, b] = hex(outline);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (solid[y * w + x]) continue;
+        const n =
+          (x > 0 && solid[y * w + x - 1]) || (x < w - 1 && solid[y * w + x + 1]) ||
+          (y > 0 && solid[(y - 1) * w + x]) || (y < h - 1 && solid[(y + 1) * w + x]);
+        if (n) {
+          const i = (y * w + x) * 4;
+          px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255;
+        }
+      }
+    }
+  }
+  return { w, h, px };
+}
