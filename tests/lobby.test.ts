@@ -2,7 +2,7 @@ import { noop, cvStub, check, done } from './stub';
 import { Game } from '../game/engine';
 import { HEROES } from '../game/heroes';
 import { COMPANIONS } from '../game/companions';
-import { LOBBY_SOLIDS, LOBBY_SPOTS, LOBBY_SPAWN, LOBBY_BOUNDS, canStand, nearSpot } from '../game/lobby';
+import { LOBBY_SOLIDS, LOBBY_SPOTS, LOBBY_SPAWN, LOBBY_BOUNDS, WORLD_W, WORLD_H, canStand, nearSpot } from '../game/lobby';
 import { rollWeapon, SHOP_ONLY_WEAPONS } from '../game/weapons';
 import {
   defaultMeta, buyCompanion, setCompanion, runCompanion, bankRun, claimQuest, QUESTS, type Meta, type Totals,
@@ -11,7 +11,7 @@ import {
 const noopCb = { onDead: noop, onWin: noop, onPerks: noop, onPause: noop };
 
 // 1) комната: BFS по пикселям от точки спавна
-const W = 384, H = 224;
+const W = WORLD_W, H = WORLD_H;
 const seen = new Uint8Array(W * H);
 const idx = (x: number, y: number) => y * W + x;
 const q: number[] = [];

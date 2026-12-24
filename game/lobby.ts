@@ -1,35 +1,41 @@
-// Лобби — отдельная комната, по которой герой ходит. Здесь торговка за прилавком,
-// старейшина у доски квестов, сундук снаряжения и портал в поход.
+// Лобби — комната, по которой ходит герой. Камера и эффекты такие же, как в подземелье:
+// тот же масштаб пикселей, камера следит за героем, тряска экрана, пыль из-под ног,
+// искорки и мерцание огней. Торговка за прилавком, старейшина у доски, сундук и портал.
 import { initSprites, SPR, THEMES } from './sprites';
+import { getSettings } from './settings';
 
-export const LW = 384; // логическая ширина комнаты (пиксели)
-export const LH = 224; // логическая высота
+// Комната больше экрана: камера следит за героем, как в подземелье
+export const WORLD_W = 512;
+export const WORLD_H = 256;
+export const LW = WORLD_W; // имена для совместимости
+export const LH = WORLD_H;
 
 export interface Box { x: number; y: number; w: number; h: number }
 
 // Стены и мебель: в них герой не проходит
 export const LOBBY_SOLIDS: Box[] = [
-  { x: 8, y: 56, w: 24, h: 48 },   // книжный шкаф
+  { x: 8, y: 56, w: 24, h: 48 },    // книжный шкаф
   { x: 40, y: 118, w: 112, h: 14 }, // прилавок торговки
-  { x: 40, y: 150, w: 34, h: 22 }, // доска квестов
-  { x: 92, y: 184, w: 16, h: 8 },  // ноги старейшины
-  { x: 262, y: 172, w: 22, h: 18 }, // сундук снаряжения
-  { x: 352, y: 140, w: 18, h: 24 }, // кристаллы
-  { x: 8, y: 196, w: 20, h: 18 },  // горшок с цветком
-  { x: 354, y: 196, w: 20, h: 18 }, // второй горшок
+  { x: 40, y: 150, w: 34, h: 22 },  // доска квестов
+  { x: 92, y: 184, w: 16, h: 8 },   // ноги старейшины
+  { x: 410, y: 172, w: 22, h: 18 }, // сундук снаряжения
+  { x: 472, y: 136, w: 18, h: 24 }, // кристаллы
+  { x: 8, y: 196, w: 20, h: 18 },   // горшок с цветком
+  { x: 484, y: 196, w: 20, h: 18 }, // второй горшок
+  { x: 294, y: 118, w: 16, h: 12 }, // колонна у центра
 ];
 
 // Границы, по которым можно ходить (внутри стен)
-export const LOBBY_BOUNDS = { x0: 10, y0: 48, x1: 374, y1: 212 };
-export const LOBBY_SPAWN = { x: 192, y: 196 };
+export const LOBBY_BOUNDS = { x0: 10, y0: 48, x1: WORLD_W - 10, y1: WORLD_H - 12 };
+export const LOBBY_SPAWN = { x: 256, y: 212 };
 
 // Точки взаимодействия: рядом с ними появляется подсказка и работает E / клик
 export interface Spot { id: 'merchant' | 'elder' | 'chest' | 'portal'; x: number; y: number; r: number; prompt: string }
 export const LOBBY_SPOTS: Spot[] = [
   { id: 'merchant', x: 96, y: 118, r: 30, prompt: 'E — торговля' },
   { id: 'elder', x: 100, y: 176, r: 30, prompt: 'E — квесты' },
-  { id: 'chest', x: 273, y: 170, r: 28, prompt: 'E — снаряжение' },
-  { id: 'portal', x: 318, y: 98, r: 34, prompt: 'E — в поход' },
+  { id: 'chest', x: 420, y: 170, r: 28, prompt: 'E — снаряжение' },
+  { id: 'portal', x: 452, y: 98, r: 34, prompt: 'E — в поход' },
 ];
 
 // Герой занимает прямоугольник 8×6 вокруг точки ног
@@ -56,17 +62,26 @@ export function nearSpot(x: number, y: number): Spot | null {
   return best;
 }
 
-// ------------------------------------------------------------------ сцена
+// ------------------------------------------------------------------ константы сцены
+const WALK_SPEED = 80;     // пикселей мира в секунду (как у героя в подземелье)
+const STRIDE = 7.5;        // пикселей на один шаг
+const PORTAL_DELAY = 0.6;  // вспышка и тряска перед входом в поход
+const TORCHES = [72, 192, 312, 432];
+const PORTAL = { x: 452, y: 98 };
+const CRYSTALS: [number, number, string][] = [[474, 170, '#5ef2ff'], [484, 166, '#ff6ad5'], [478, 152, '#ff6ad5'], [488, 176, '#5ef2ff']];
+const SPARK_COLORS = ['#ffe36b', '#ff6ad5', '#5ef2ff', '#b66cff', '#ffffff'];
+// высота подсказки над каждым объектом
+const PROMPT_Y: Record<Spot['id'], number> = { merchant: 136, elder: 150, chest: 150, portal: 112 };
+
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+interface Part { x: number; y: number; vx: number; vy: number; t: number; max: number; c: string; size: number; grav: number }
+
 export interface LobbyHooks {
   onInteract: (id: Spot['id']) => void;
   onNear: (id: Spot['id'] | null) => void;
 }
-
-interface Spark { x: number; y: number; vy: number; t: number; c: string }
-const SPARK_COLORS = ['#ffe36b', '#ff6ad5', '#5ef2ff', '#b66cff', '#ffffff'];
-const WALK_SPEED = 62;
-// высота подсказки над каждым объектом (чтобы не перекрывать персонажей)
-const PROMPT_Y: Record<Spot['id'], number> = { merchant: 136, elder: 150, chest: 150, portal: 112 };
 
 export class LobbyScene {
   px = LOBBY_SPAWN.x; py = LOBBY_SPAWN.y;
@@ -75,42 +90,64 @@ export class LobbyScene {
   time = 0;
   enabled = true;
   near: Spot['id'] | null = null;
+  // камера и тряска — как в подземелье
+  cam = { x: LOBBY_SPAWN.x, y: LOBBY_SPAWN.y };
+  shakePow = 0;
+  // походка: фаза шагов, сила покачивания, сжатие на шаге
+  walkPhase = 0; walkBlend = 0; idleT = 0; stepParity = 0; squashT = 0;
+  // подпрыгивание жителей при разговоре
+  hop: Record<Spot['id'], number> = { merchant: 0, elder: 0, chest: 0, portal: 0 };
+  portalT = -1; // отсчёт перед входом в поход (-1 — не идёт)
+  private parts: Part[] = [];
+  private mouseW: { x: number; y: number } | null = null;
   private keys = new Set<string>();
   private target: { x: number; y: number; spot: Spot['id'] | null } | null = null;
-  private sparks: Spark[] = [];
-  private sparkT = 0;
-  private raf = 0;
-  private last = 0;
-  private running = false;
+  private ambT = 0; private flameT = 0;
+  private raf = 0; private last = 0; private running = false;
   private hero: string;
   private companion: string | null;
-  private ctx: CanvasRenderingContext2D;
-  private buf: HTMLCanvasElement;
-  private bufCtx: CanvasRenderingContext2D;
-  private darkCv: HTMLCanvasElement;
-  private darkCtx: CanvasRenderingContext2D;
+  private S = 3; private VW = 0; private VH = 0;
+  private screen: CanvasRenderingContext2D;
+  private ctx: CanvasRenderingContext2D; // куда рисуем сейчас: буфер мира или экран
+  private buf: HTMLCanvasElement; private bufCtx: CanvasRenderingContext2D;
+  private darkCv: HTMLCanvasElement; private darkCtx: CanvasRenderingContext2D;
 
   constructor(private cv: HTMLCanvasElement, private hooks: LobbyHooks, hero: string, companion: string | null) {
     this.hero = hero; this.companion = companion;
-    cv.width = LW; cv.height = LH;
-    this.ctx = cv.getContext('2d')!;
-    this.ctx.imageSmoothingEnabled = false;
-    this.buf = document.createElement('canvas'); this.buf.width = LW; this.buf.height = LH;
-    this.bufCtx = this.buf.getContext('2d')!; this.bufCtx.imageSmoothingEnabled = false;
-    this.darkCv = document.createElement('canvas'); this.darkCv.width = LW; this.darkCv.height = LH;
+    this.screen = cv.getContext('2d')!;
+    this.buf = document.createElement('canvas'); this.buf.width = WORLD_W; this.buf.height = WORLD_H;
+    this.bufCtx = this.buf.getContext('2d')!;
+    this.darkCv = document.createElement('canvas'); this.darkCv.width = WORLD_W; this.darkCv.height = WORLD_H;
     this.darkCtx = this.darkCv.getContext('2d')!;
+    this.ctx = this.bufCtx;
+    for (const c of [this.screen, this.bufCtx, this.darkCtx]) c.imageSmoothingEnabled = false;
+    this.resize();
     initSprites();
   }
 
   setLoadout(hero: string, companion: string | null) { this.hero = hero; this.companion = companion; }
 
+  // масштаб пикселей и размер вида — те же формулы, что в подземелье
+  private resize = () => {
+    const w = window.innerWidth; const h = window.innerHeight;
+    this.S = Math.max(2, Math.round(Math.min(h / 270, w / 380)));
+    this.VW = Math.ceil(w / this.S); this.VH = Math.ceil(h / this.S);
+    this.cv.width = this.VW; this.cv.height = this.VH;
+    this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px';
+    this.screen.imageSmoothingEnabled = false;
+  };
+
   start() {
     if (this.running) return;
     this.running = true;
+    this.resize();
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.clearKeys);
+    window.addEventListener('resize', this.resize);
     this.cv.addEventListener('pointerdown', this.onPointer);
+    this.cv.addEventListener('pointermove', this.onMove);
+    this.cv.addEventListener('pointerleave', this.onLeave);
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
   }
@@ -121,7 +158,10 @@ export class LobbyScene {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.clearKeys);
+    window.removeEventListener('resize', this.resize);
     this.cv.removeEventListener('pointerdown', this.onPointer);
+    this.cv.removeEventListener('pointermove', this.onMove);
+    this.cv.removeEventListener('pointerleave', this.onLeave);
   }
 
   setEnabled(v: boolean) {
@@ -131,27 +171,42 @@ export class LobbyScene {
 
   private clearKeys = () => { this.keys.clear(); };
 
+  private shake(n: number) {
+    const k = getSettings().shake;
+    if (k <= 0) return;
+    this.shakePow = Math.min(12, Math.max(this.shakePow, n * k));
+  }
+
   private onKeyDown = (e: KeyboardEvent) => {
-    if (!this.enabled) return;
+    if (!this.enabled || this.portalT >= 0) return;
     const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { this.keys.add(k); this.target = null; e.preventDefault(); }
     if (k === 'e' || k === 'enter') {
       const s = nearSpot(this.px, this.py);
-      if (s) this.hooks.onInteract(s.id);
+      if (s) this.interact(s.id);
     }
   };
 
   private onKeyUp = (e: KeyboardEvent) => { this.keys.delete(e.key.toLowerCase()); };
 
+  // экран -> мир: учитываем текущий вид камеры
+  private toWorld(clientX: number, clientY: number) {
+    const r = this.cv.getBoundingClientRect();
+    const v = this.view();
+    return { x: v.x + (clientX - r.left) * (this.VW / r.width), y: v.y + (clientY - r.top) * (this.VH / r.height) };
+  }
+
   // клик / касание: идём к точке, а когда дошли — срабатывает взаимодействие
   private onPointer = (e: PointerEvent) => {
-    if (!this.enabled) return;
-    const r = this.cv.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * LW;
-    const y = ((e.clientY - r.top) / r.height) * LH;
+    if (!this.enabled || this.portalT >= 0) return;
+    const { x, y } = this.toWorld(e.clientX, e.clientY);
     const spot = LOBBY_SPOTS.find((s) => Math.hypot(x - s.x, y - s.y) < s.r + 4);
-    this.target = spot ? { x: spot.x, y: spot.y + 14, spot: spot.id } : { x: Math.min(LOBBY_BOUNDS.x1 - 4, Math.max(LOBBY_BOUNDS.x0 + 4, x)), y: Math.min(LOBBY_BOUNDS.y1 - 3, Math.max(LOBBY_BOUNDS.y0 + 3, y)), spot: null };
+    this.target = spot ? { x: spot.x, y: spot.y + 14, spot: spot.id } : { x: clamp(x, LOBBY_BOUNDS.x0 + 4, LOBBY_BOUNDS.x1 - 4), y: clamp(y, LOBBY_BOUNDS.y0 + 3, LOBBY_BOUNDS.y1 - 3), spot: null };
   };
+
+  // курсор над сценой: камера немного смотрит в его сторону, как в подземелье
+  private onMove = (e: PointerEvent) => { this.mouseW = this.toWorld(e.clientX, e.clientY); };
+  private onLeave = () => { this.mouseW = null; };
 
   private loop = (t: number) => {
     if (!this.running) return;
@@ -162,15 +217,57 @@ export class LobbyScene {
     this.raf = requestAnimationFrame(this.loop);
   };
 
+  // взаимодействие: торговля, квесты и сундук — рывок жителя и лёгкая тряска;
+  // портал — вспышка, тряска и только потом вход в поход
+  private interact(id: Spot['id']) {
+    if (this.portalT >= 0) return;
+    const s = LOBBY_SPOTS.find((x) => x.id === id)!;
+    this.burst(s.x, s.y - 6, 14, '#ffe36b');
+    if (id === 'portal') { this.portalT = 0; this.shake(10); return; }
+    this.hop[id] = 0.45;
+    this.shake(2.5);
+    this.hooks.onInteract(id);
+  }
+
   private move(dx: number, dy: number) {
     if (dx && canStand(this.px + dx, this.py)) this.px += dx;
     if (dy && canStand(this.px, this.py + dy)) this.py += dy;
   }
 
+  private footstep() {
+    this.squashT = 0.12;
+    this.shake(0.25);
+    const st = getSettings();
+    if (st.particles <= 0) return;
+    const side = this.stepParity ? 1 : -1;
+    const bx = this.px + side * 3 * (this.face < 0 ? -1 : 1);
+    for (let i = 0; i < Math.max(1, Math.round(2 * st.particles)); i++) {
+      this.parts.push({
+        x: bx + rnd(-1, 1), y: this.py + 5 + rnd(-1, 1),
+        vx: -side * 14 * (this.face < 0 ? -1 : 1) + rnd(-6, 6), vy: rnd(-12, -3),
+        t: rnd(0.22, 0.34), max: 0.34, c: '#b9b2a0', size: 1, grav: -18,
+      });
+    }
+  }
+
+  private burst(x: number, y: number, n: number, c: string) {
+    const dens = getSettings().particles;
+    if (dens <= 0) return;
+    for (let i = 0; i < Math.round(n * dens); i++) {
+      const a = Math.random() * Math.PI * 2; const s = rnd(10, 46);
+      this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 8, t: rnd(0.4, 0.8), max: 0.8, c: Math.random() < 0.3 ? '#ffffff' : c, size: 1, grav: 60 });
+    }
+  }
+
+  private spawnPart(p: Part) {
+    if (this.parts.length > 420) return;
+    this.parts.push(p);
+  }
+
   update(dt: number) {
     this.time += dt;
     let dx = 0; let dy = 0;
-    if (this.enabled) {
+    if (this.enabled && this.portalT < 0) {
       if (this.keys.has('a') || this.keys.has('arrowleft')) dx -= 1;
       if (this.keys.has('d') || this.keys.has('arrowright')) dx += 1;
       if (this.keys.has('w') || this.keys.has('arrowup')) dy -= 1;
@@ -180,7 +277,7 @@ export class LobbyScene {
         const d = Math.hypot(tx, ty);
         if (d < 2) {
           const id = this.target.spot; this.target = null;
-          if (id) this.hooks.onInteract(id);
+          if (id) this.interact(id);
         } else { dx = tx / d; dy = ty / d; }
       }
     }
@@ -191,25 +288,75 @@ export class LobbyScene {
     this.move((dx / len) * step, 0);
     this.move(0, (dy / len) * step);
 
+    // походка: фаза от пройденного пути, шаг — пыль и сжатие
+    const k = 1 - Math.exp(-13 * dt);
+    this.walkBlend += ((this.moving ? 1 : 0) - this.walkBlend) * k;
+    if (this.walkBlend < 0.004) this.walkBlend = 0;
+    if (this.moving) {
+      const prev = Math.floor(this.walkPhase);
+      this.walkPhase += step / STRIDE;
+      this.idleT = 0;
+      if (Math.floor(this.walkPhase) !== prev) { this.stepParity ^= 1; this.footstep(); }
+    } else {
+      this.idleT += dt;
+      if (this.walkBlend < 0.05) this.walkPhase = 0;
+    }
+    if (this.squashT > 0) this.squashT = Math.max(0, this.squashT - dt);
+    for (const id of Object.keys(this.hop) as Spot['id'][]) this.hop[id] = Math.max(0, this.hop[id] - dt);
+    if (this.shakePow > 0.05) this.shakePow *= Math.exp(-9 * dt); else this.shakePow = 0;
+
     const s = nearSpot(this.px, this.py);
     const id = s ? s.id : null;
     if (id !== this.near) { this.near = id; this.hooks.onNear(id); }
 
-    // искорки: у портала гуще, по всей комнате — редко
-    this.sparkT -= dt;
-    if (this.sparkT <= 0) {
-      this.sparkT = 0.12;
-      const portal = Math.random() < 0.6;
-      this.sparks.push({
-        x: portal ? 318 + (Math.random() - 0.5) * 50 : 10 + Math.random() * 364,
-        y: portal ? 98 + (Math.random() - 0.5) * 30 : 60 + Math.random() * 150,
-        vy: -6 - Math.random() * 10, t: 1.2 + Math.random() * 0.6,
-        c: SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)],
-      });
+    // переход в поход
+    if (this.portalT >= 0) {
+      this.portalT += dt;
+      if (this.portalT >= PORTAL_DELAY) { this.portalT = -1; this.hooks.onInteract('portal'); }
     }
-    for (const sp of this.sparks) { sp.t -= dt; sp.y += sp.vy * dt; }
-    this.sparks = this.sparks.filter((sp) => sp.t > 0);
-    if (this.sparks.length > 80) this.sparks.splice(0, this.sparks.length - 80);
+
+    this.ambient(dt);
+    for (const p of this.parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.grav * dt; }
+    this.parts = this.parts.filter((p) => p.t > 0);
+
+    // камера: следит за героем с небольшим упреждением в сторону курсора — как в подземелье
+    const lookX = this.mouseW ? (this.mouseW.x - this.px) * 0.12 : 0;
+    const lookY = this.mouseW ? (this.mouseW.y - this.py) * 0.12 : 0;
+    const ck = 1 - Math.pow(0.001, dt);
+    this.cam.x += (this.px + lookX - this.cam.x) * ck;
+    this.cam.y += (this.py + lookY - this.cam.y) * ck;
+  }
+
+  // фоновые эффекты: пыль в воздухе, искры над факелами и порталом, блеск кристаллов
+  private ambient(dt: number) {
+    const v = this.view();
+    this.ambT -= dt;
+    if (this.ambT <= 0) {
+      this.ambT = 0.12;
+      this.spawnPart({ x: v.x + rnd(0, this.VW), y: v.y + rnd(0, this.VH), vx: rnd(-3, 3), vy: rnd(-3, 1), t: rnd(2, 3.5), max: 3.5, c: '#d8c8a8', size: 1, grav: 0 });
+    }
+    this.flameT -= dt;
+    if (this.flameT <= 0) {
+      this.flameT = 0.35;
+      const lx = TORCHES[Math.floor(Math.random() * TORCHES.length)];
+      this.spawnPart({ x: lx + rnd(-1, 1), y: 12, vx: rnd(-4, 4), vy: rnd(-16, -8), t: 0.7, max: 0.7, c: '#ffb347', size: 1, grav: -6 });
+    }
+    if (Math.random() < 0.7) {
+      const a = Math.random() * Math.PI * 2; const r = rnd(18, 26);
+      const cx = Math.cos(a); const sy = Math.sin(a);
+      this.spawnPart({ x: PORTAL.x + cx * r, y: PORTAL.y + sy * r * 0.5, vx: -cx * 12, vy: -sy * 6 - 4, t: rnd(0.6, 1), max: 1, c: SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)], size: 1, grav: 0 });
+    }
+    if (Math.random() < 0.05) {
+      const [x, y, c] = CRYSTALS[Math.floor(Math.random() * CRYSTALS.length)];
+      this.spawnPart({ x: x + rnd(-2, 2), y, vx: 0, vy: -8, t: 0.9, max: 0.9, c, size: 1, grav: 0 });
+    }
+  }
+
+  // вид камеры: центр на герое, но не выходит за края комнаты
+  private view(): { x: number; y: number } {
+    const x = this.VW >= WORLD_W ? (WORLD_W - this.VW) / 2 : clamp(this.cam.x - this.VW / 2, 0, WORLD_W - this.VW);
+    const y = this.VH >= WORLD_H ? (WORLD_H - this.VH) / 2 : clamp(this.cam.y - this.VH / 2, 0, WORLD_H - this.VH);
+    return { x, y };
   }
 
   // ------------------------------------------------------------------ рисование
@@ -226,7 +373,8 @@ export class LobbyScene {
     c.fillRect(x - r, y - r, r * 2, r * 2); c.restore();
   }
 
-  private sprite(key: string, cx: number, bottom: number, scale: number, flip: boolean, frame = 0) {
+  // спрайт по низу (ноги на точке), масштаб 1 — как в подземелье
+  private sprite(key: string, cx: number, bottom: number, flip: boolean, frame = 0, sx = 1, sy = 1) {
     const s = SPR[key];
     if (!s) return;
     const img = s.frames[Math.min(frame, s.frames.length - 1)];
@@ -234,101 +382,60 @@ export class LobbyScene {
     c.save();
     c.translate(Math.round(cx), Math.round(bottom));
     if (flip) c.scale(-1, 1);
-    c.scale(scale, scale);
+    c.scale(sx, sy);
     c.drawImage(img, -s.w / 2, -s.h + s.pad);
     c.restore();
   }
 
-  private draw() {
-    const main = this.ctx;
-    this.ctx = this.bufCtx;
-    this.drawRoom();
-    this.applyDark();
-    this.ctx = main;
-    main.drawImage(this.buf, 0, 0);
-    this.drawOverlay();
+  private shadowAt(x: number, y: number, w: number) {
+    this.ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    this.ctx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2);
   }
 
-  // мрак как в походе: комната затемнена, а вокруг факелов, портала, жителей и героя свет
-  private applyDark() {
-    const d = this.darkCtx;
-    d.globalCompositeOperation = 'source-over';
-    d.clearRect(0, 0, LW, LH);
-    d.fillStyle = 'rgba(4,4,18,0.5)';
-    d.fillRect(0, 0, LW, LH);
-    d.globalCompositeOperation = 'destination-out';
-    const holes: [number, number, number][] = [
-      [72, 22, 56], [192, 22, 56], [312, 22, 56], [318, 98, 62],
-      [this.px, this.py - 6, 34], [96, 118, 36], [100, 180, 36], [273, 178, 28],
-    ];
-    for (const [x, y, r] of holes) {
-      const g = d.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      d.fillStyle = g; d.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    d.globalCompositeOperation = 'source-over';
-    this.ctx.drawImage(this.darkCv, 0, 0);
+  private plant(px: number, py: number) {
+    const sway = Math.round(Math.sin(this.time * 1.6 + px) * 1);
+    this.glow(px, py - 16, 14, '90,220,120', 0.12);
+    this.R(px - 6 + sway, py - 10, 12, 4, '#3fbf5f'); this.R(px - 9 + sway, py - 16, 6, 6, '#2e9e4a'); this.R(px + 3 + sway, py - 18, 7, 8, '#3fbf5f');
+    this.R(px - 10, py - 6, 20, 10, '#8a4b2a'); this.R(px - 11, py - 6, 22, 2, '#b06a3a');
   }
 
-  // искорки и подсказка рисуются поверх затемнения, чтобы оставаться яркими
-  private drawOverlay() {
-    const c = this.ctx;
-    // искорки
-    for (const sp of this.sparks) {
-      c.globalAlpha = Math.min(1, sp.t * 1.5);
-      this.R(sp.x, sp.y, 1, 1, sp.c);
-      c.globalAlpha = 1;
-    }
-
-    // подсказка рядом с объектом (над ним, в свободном месте)
-    if (this.near) {
-      const s = LOBBY_SPOTS.find((x) => x.id === this.near)!;
-      const yy = PROMPT_Y[s.id];
-      c.font = '8px "Press Start 2P", monospace';
-      const w = c.measureText(s.prompt).width + 10;
-      const bx = Math.round(s.x - w / 2);
-      this.R(bx, yy, w, 13, '#0a0b16');
-      this.R(bx, yy, w, 1, '#ffc83d'); this.R(bx, yy + 12, w, 1, '#ffc83d');
-      c.fillStyle = '#fff7c2'; c.textAlign = 'left';
-      c.fillText(s.prompt, bx + 5, yy + 9);
-    }
-  }
-
-  private drawRoom() {
+  // в центре — рисуем весь мир в буфер: стены, пол, мебель, жители, герой
+  private drawWorld() {
     const c = this.ctx;
     const t = this.time;
-    // (комната)
-
-    // стены и пол — те же цвета, что у первого этажа подземелья
     const th = THEMES[0];
-    this.R(0, 0, LW, 46, th.mortar);
-    for (let row = 0; row < 4; row++) for (let i = -1; i < LW / 16 + 1; i++) {
+
+    // стена с кладкой подземелья и карниз
+    this.R(0, 0, WORLD_W, 46, th.mortar);
+    for (let row = 0; row < 4; row++) for (let i = -1; i < WORLD_W / 16 + 1; i++) {
       this.R(i * 16 + (row % 2) * 8, row * 9 + 2, 15, 7, (i + row) % 2 ? th.brickA : th.brickB);
     }
-    this.R(0, 38, LW, 8, th.rim); this.R(0, 38, LW, 1, th.top);
-    // факелы на стене: тёплый свет, мерцают, как в походе
-    [72, 192, 312].forEach((lx) => {
+    this.R(0, 38, WORLD_W, 8, th.rim); this.R(0, 38, WORLD_W, 1, th.top);
+
+    // факелы на стене: мерцают и светят тёплым светом
+    for (const lx of TORCHES) {
       const f = Math.sin(t * 14 + lx * 0.1) * 0.5 + 0.5;
       this.R(lx - 1, 14, 2, 8, '#2a1c10');
       this.R(lx - 3, 20, 6, 2, '#6a6a7a');
       this.R(lx - 1, 10 - Math.round(f), 3, 4 + Math.round(f), '#ff9a2a');
       this.R(lx, 11, 1, 2, '#ffe36b');
       this.glow(lx, 16, 36, th.glow, 0.3 * (0.8 + 0.2 * f));
-    });
-    // пол: плитки подземелья с тонкими швами
-    for (let y = 46; y < LH; y += 16) {
-      for (let x = 0; x < LW; x += 16) {
-        const even = ((x / 16) + (y / 16)) % 2 === 0;
-        this.R(x, y, 16, 16, even ? th.floorA : th.floorB);
-        this.R(x + 15, y, 1, 16, th.mortar); this.R(x, y + 15, 16, 1, th.mortar);
-      }
     }
-    // круг под порталом: тёмный камень с холодным свечением
-    c.save(); c.fillStyle = 'rgba(94,242,255,0.10)'; c.beginPath(); c.ellipse(318, 100, 32, 15, 0, 0, Math.PI * 2); c.fill(); c.restore();
-    // ковёр от двери к центру: приглушённый красный с золотой каймой
-    this.R(166, 150, 52, 74, '#5a2330');
-    this.R(166, 150, 52, 2, '#8a6a2a'); this.R(166, 150, 2, 74, '#8a6a2a'); this.R(216, 150, 2, 74, '#8a6a2a');
-    for (let y = 156; y < LH - 6; y += 10) for (let x = 172; x < 212; x += 10) this.R(x + ((y / 10) % 2) * 5, y, 3, 3, '#7a3040');
+
+    // пол: плитки подземелья с тонкими швами
+    for (let y = 46; y < WORLD_H; y += 16) for (let x = 0; x < WORLD_W; x += 16) {
+      const even = ((x / 16) + (y / 16)) % 2 === 0;
+      this.R(x, y, 16, 16, even ? th.floorA : th.floorB);
+      this.R(x + 15, y, 1, 16, th.mortar); this.R(x, y + 15, 16, 1, th.mortar);
+    }
+
+    // круг под порталом: холодное свечение на камне
+    c.save(); c.fillStyle = 'rgba(94,242,255,0.10)'; c.beginPath(); c.ellipse(PORTAL.x, PORTAL.y + 2, 32, 15, 0, 0, Math.PI * 2); c.fill(); c.restore();
+
+    // ковёр от входа к центру: приглушённый красный с золотой каймой
+    this.R(230, 150, 52, 106, '#5a2330');
+    this.R(230, 150, 52, 2, '#8a6a2a'); this.R(230, 150, 2, 106, '#8a6a2a'); this.R(280, 150, 2, 106, '#8a6a2a');
+    for (let y = 156; y < WORLD_H - 6; y += 10) for (let x = 236; x < 276; x += 10) this.R(x + ((y / 10) % 2) * 5, y, 3, 3, '#7a3040');
 
     // книжный шкаф с цветными корешками
     this.R(8, 56, 24, 48, '#6b4a2a');
@@ -343,25 +450,26 @@ export class LobbyScene {
       this.R(8, sy, 24, 1, '#3a2a18');
     });
 
-    // горшки с растениями
-    [[18, 196], [364, 196]].forEach(([px, py]) => {
-      this.glow(px, py - 16, 14, '90,220,120', 0.12);
-      this.R(px - 6, py - 10, 12, 4, '#3fbf5f'); this.R(px - 9, py - 16, 6, 6, '#2e9e4a'); this.R(px + 3, py - 18, 7, 8, '#3fbf5f');
-      this.R(px - 10, py - 6, 20, 10, '#8a4b2a'); this.R(px - 11, py - 6, 22, 2, '#b06a3a');
-    });
+    // горшки с растениями: листья покачиваются
+    this.plant(18, 196);
+    this.plant(494, 196);
 
-    // кристаллы: розовые и голубые, светятся
-    this.glow(361, 150, 22, '94,242,255', 0.25);
-    this.glow(361, 138, 14, '255,106,213', 0.2);
+    // кристаллы: пульсируют и светятся
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+    this.glow(481, 160, 22, '94,242,255', 0.2 + 0.12 * pulse);
+    this.glow(481, 146, 14, '255,106,213', 0.14 + 0.08 * pulse);
     const cr = (x: number, y: number, col: string) => { this.R(x, y - 6, 3, 1, col); this.R(x - 1, y - 5, 5, 4, col); this.R(x, y - 1, 3, 1, col); };
-    cr(354, 170, '#5ef2ff'); cr(364, 166, '#ff6ad5'); cr(358, 152, '#ff6ad5'); cr(369, 176, '#5ef2ff');
+    for (const [x, y, col] of CRYSTALS) cr(x, y, col);
+
+    // колонна у центра
+    this.R(296, 80, 12, 40, '#4a4f78'); this.R(294, 78, 16, 4, '#6b70a0'); this.R(294, 118, 16, 12, '#3a3f66');
 
     // портал: три вращающихся кольца и свечение
     const pr = 0.7 + 0.3 * Math.sin(t * 3);
-    this.glow(318, 98, 46, '182,108,255', 0.5 * pr);
-    this.glow(318, 98, 26, '94,242,255', 0.35);
+    this.glow(PORTAL.x, PORTAL.y, 46, '182,108,255', 0.5 * pr);
+    this.glow(PORTAL.x, PORTAL.y, 26, '94,242,255', 0.35);
     c.save();
-    c.translate(318, 98);
+    c.translate(PORTAL.x, PORTAL.y);
     const rings: [number, number, string, number][] = [[22, 11, '#b66cff', 1], [16, 8, '#5ef2ff', -1.6], [10, 5, '#ffffff', 2.4]];
     for (const [rx, ry, col, sp] of rings) {
       c.save();
@@ -375,11 +483,12 @@ export class LobbyScene {
     c.beginPath(); c.ellipse(0, 0, 9, 4.5, 0, 0, Math.PI * 2); c.fill();
     c.restore();
     c.font = '8px "Press Start 2P", monospace'; c.textAlign = 'center';
-    c.fillStyle = '#000'; c.fillText('ПОРТАЛ', 319, 62); c.fillStyle = '#e0c0ff'; c.fillText('ПОРТАЛ', 318, 61);
+    c.fillStyle = '#000'; c.fillText('ПОРТАЛ', PORTAL.x + 1, 62); c.fillStyle = '#e0c0ff'; c.fillText('ПОРТАЛ', PORTAL.x, 61);
 
-    // торговка за прилавком: рисуем её до прилавка — прилавок перекрывает ноги
+    // торговка за прилавком: рисуем до прилавка, прилавок перекрывает ноги; покачивается и подпрыгивает
+    const mHop = Math.sin(Math.min(1, this.hop.merchant / 0.45) * Math.PI) * 4;
     this.glow(96, 110, 30, '255,200,120', 0.15);
-    this.sprite('n_merchant', 96, 120 + Math.round(Math.sin(t * 2) * 0.5), 2, false);
+    this.sprite('n_merchant', 96, 120 + Math.sin(t * 2) * 0.6 - mHop, false);
 
     // прилавок: доски и товар сверху
     this.R(40, 118, 112, 14, '#8a5a2b');
@@ -389,46 +498,139 @@ export class LobbyScene {
       this.R(gx as number, 110, 5, 8, col as string); this.R((gx as number) + 1, 108, 3, 2, '#e8e8f0');
     });
 
-    // навес с полосками и бахромой
+    // навес с полосками и вывеска
     for (let x = 36; x < 158; x += 8) {
       this.R(x, 66, 8, 12, (x / 8) % 2 ? '#6e2b33' : '#8d8fa8');
       this.R(x + 1, 78, 6, 2, (x / 8) % 2 ? '#6e2b33' : '#8d8fa8');
     }
-    this.R(36, 66, 122, 1, '#2a1518');
-    this.R(36, 80, 122, 1, '#2a1518');
+    this.R(36, 66, 122, 1, '#2a1518'); this.R(36, 80, 122, 1, '#2a1518');
     this.R(36, 96, 4, 22, '#6b4a2a'); this.R(154, 96, 4, 22, '#6b4a2a');
     this.R(60, 58, 72, 9, '#14172a'); c.font = '7px "Press Start 2P", monospace'; c.fillStyle = '#ffc83d'; c.textAlign = 'center';
     c.fillText('ЛАВКА', 96, 65);
 
-    // доска квестов со свитками, старейшина у доски
+    // доска квестов со свитками
     this.R(40, 150, 4, 22, '#6b4a2a'); this.R(70, 150, 4, 22, '#6b4a2a');
     this.R(40, 150, 34, 16, '#8b5e34'); this.R(41, 151, 32, 14, '#5c3a1c');
     [[44, 153], [56, 154], [64, 152]].forEach(([qx, qy]) => {
       this.R(qx, qy, 8, 9, '#f4e6c1'); this.R(qx + 3, qy + 1, 2, 2, '#c0392b');
     });
     this.R(52, 157, 1, 4, '#f4e6c1');
-    // магический круг под старейшиной
+
+    // старейшина у доски: магический круг пульсирует под ним
     const cp = 0.5 + 0.5 * Math.sin(t * 2.5);
+    const eHop = Math.sin(Math.min(1, this.hop.elder / 0.45) * Math.PI) * 4;
     c.save(); c.strokeStyle = `rgba(182,108,255,${0.4 + 0.3 * cp})`; c.lineWidth = 1;
     c.beginPath(); c.ellipse(100, 190, 14 + cp * 2, 5 + cp, 0, 0, Math.PI * 2); c.stroke(); c.restore();
-    this.sprite('n_elder', 100, 190 + Math.round(Math.sin(t * 2 + 1) * 0.5), 2, false);
+    this.sprite('n_elder', 100, 190 + Math.sin(t * 2 + 1) * 0.5 - eHop, false);
 
-    // сундук снаряжения
-    this.R(262, 178, 22, 12, '#8a5a2b');
-    this.R(262, 172, 22, 7, '#b07a40');
-    this.R(262, 178, 22, 1, '#ffc83d'); this.R(272, 172, 2, 18, '#ffc83d');
-    this.R(271, 181, 4, 3, '#ffe36b');
-    this.glow(273, 180, 16, '255,200,90', 0.12);
+    // сундук снаряжения: мерцает и иногда блестит
+    this.R(410, 178, 22, 12, '#8a5a2b');
+    this.R(410, 172, 22, 7, '#b07a40');
+    this.R(410, 178, 22, 1, '#ffc83d'); this.R(420, 172, 2, 18, '#ffc83d');
+    this.R(419, 181, 4, 3, '#ffe36b');
+    this.glow(421, 180, 16, '255,200,90', 0.12 + 0.08 * Math.sin(t * 3));
+    if (Math.floor(t * 2) % 7 === 0) { this.R(416, 168, 1, 3, '#fff7c2'); this.R(415, 169, 3, 1, '#fff7c2'); }
 
-    // герой и компаньон (рисуются по порядку Y)
-    const frame = this.moving ? [1, 3, 2, 3][Math.floor(t * 8) % 4] : 0;
-    this.sprite(`h_${this.hero}`, this.px, this.py + 6, 2, this.face < 0, frame);
+    // герой: походка — покачивание, сжатие на шаге, дыхание в покое
+    const b = this.walkBlend;
+    const phase = this.walkPhase * Math.PI;
+    let bob = -Math.abs(Math.sin(phase)) * b * 1.2;
+    if (b < 0.08) bob += Math.max(0, Math.sin(this.idleT * 2.6)) * (this.idleT > 0.6 ? 0.5 : 0) * (1 - b * 12 > 0 ? 1 - b * 12 : 0);
+    const squash = this.squashT > 0 ? this.squashT / 0.12 : 0;
+    const sx = 1 + 0.12 * squash;
+    const sy = 1 - 0.12 * squash - 0.04 * b * Math.abs(Math.sin(phase));
+    const frame = this.moving ? [1, 3, 2, 3][Math.floor(this.walkPhase * 2) % 4] : 0;
+    this.shadowAt(this.px, this.py + 7, 12);
+    this.sprite(`h_${this.hero}`, this.px, this.py + 6 + bob, this.face < 0, frame, sx, sy);
     if (this.companion) {
       const a = t * 2.2;
       const cx = this.px + Math.cos(a) * 12;
-      const cy = this.py - 6 + Math.sin(a * 2) * 2;
+      const cy = this.py - 6 + Math.sin(a * 2) * 2 + bob;
       if (this.companion === 'wisp') this.glow(cx, cy, 10, '255,210,90', 0.5);
-      this.sprite(`c_${this.companion}`, cx, cy + 4, 2, Math.cos(a) < 0);
+      this.sprite(`c_${this.companion}`, cx, cy + 4, Math.cos(a) < 0);
+    }
+  }
+
+  // мрак как в походе: комната затемнена, а вокруг огней, портала, жителей, сундука и героя свет
+  private applyDark() {
+    const d = this.darkCtx;
+    d.globalCompositeOperation = 'source-over';
+    d.clearRect(0, 0, WORLD_W, WORLD_H);
+    d.fillStyle = 'rgba(4,4,18,0.5)';
+    d.fillRect(0, 0, WORLD_W, WORLD_H);
+    d.globalCompositeOperation = 'destination-out';
+    const holes: [number, number, number][] = [
+      ...TORCHES.map((x): [number, number, number] => [x, 22, 56]),
+      [PORTAL.x, PORTAL.y, 62],
+      [this.px, this.py - 6, 34],
+      [96, 118, 36], [100, 176, 36], [421, 176, 30], [481, 160, 30], [18, 190, 24], [494, 190, 24],
+    ];
+    for (const [x, y, r] of holes) {
+      const g = d.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      d.fillStyle = g; d.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    d.globalCompositeOperation = 'source-over';
+    this.ctx.drawImage(this.darkCv, 0, 0);
+  }
+
+  // искорки и пыль поверх мрака, кольцо у объекта и подсказка
+  private drawOverlay() {
+    const c = this.ctx;
+    for (const p of this.parts) {
+      c.globalAlpha = Math.min(1, (p.t / p.max) * 1.5);
+      this.R(p.x, p.y, p.size, p.size, p.c);
+    }
+    c.globalAlpha = 1;
+
+    const s = this.near ? LOBBY_SPOTS.find((x) => x.id === this.near)! : null;
+    if (s) {
+      // кольцо под объектом пульсирует — видно, с чем можно взаимодействовать
+      const pu = 0.5 + 0.5 * Math.sin(this.time * 5);
+      const rx = s.r * 0.5 + pu * 2;
+      c.save(); c.strokeStyle = `rgba(255,200,61,${0.5 + 0.3 * pu})`; c.lineWidth = 1;
+      c.setLineDash([3, 3]); c.beginPath(); c.ellipse(s.x, s.y + 4, rx, rx * 0.4, 0, 0, Math.PI * 2); c.stroke(); c.restore();
+
+      const yy = PROMPT_Y[s.id] + Math.round(Math.sin(this.time * 4) * 1);
+      c.font = '8px "Press Start 2P", monospace';
+      const w = c.measureText(s.prompt).width + 10;
+      const bx = Math.round(s.x - w / 2);
+      this.R(bx, yy, w, 13, '#14172a');
+      this.R(bx, yy, w, 1, '#ffc83d'); this.R(bx, yy + 12, w, 1, '#ffc83d');
+      c.fillStyle = '#fff7c2'; c.textAlign = 'left';
+      c.fillText(s.prompt, bx + 5, yy + 9);
+    }
+  }
+
+  private draw() {
+    const v = this.view();
+    // тряска: та же функция шума, что и в подземелье
+    const a = this.shakePow * 1.25;
+    const shX = (Math.sin(this.time * 71) * 0.6 + Math.sin(this.time * 133 + 1.7) * 0.4) * a;
+    const shY = (Math.sin(this.time * 89 + 0.6) * 0.6 + Math.sin(this.time * 151 + 2.9) * 0.4) * a;
+    const ox = Math.round(clamp(v.x + shX, 0, Math.max(0, WORLD_W - this.VW)));
+    const oy = Math.round(clamp(v.y + shY, 0, Math.max(0, WORLD_H - this.VH)));
+
+    // 1) мир -> буфер, затем мрак и искорки
+    this.ctx = this.bufCtx;
+    this.drawWorld();
+    this.applyDark();
+    this.drawOverlay();
+
+    // 2) вид камеры -> экран
+    const s = this.screen;
+    this.ctx = s;
+    if (this.VW >= WORLD_W || this.VH >= WORLD_H) {
+      s.fillStyle = '#0a0a12'; s.fillRect(0, 0, this.VW, this.VH);
+      s.drawImage(this.buf, Math.floor((this.VW - WORLD_W) / 2), Math.floor((this.VH - WORLD_H) / 2));
+    } else {
+      s.drawImage(this.buf, ox, oy, this.VW, this.VH, 0, 0, this.VW, this.VH);
+    }
+
+    // 3) переход в поход: вспышка
+    if (this.portalT >= 0) {
+      s.fillStyle = `rgba(255,255,255,${clamp(this.portalT / PORTAL_DELAY, 0, 1) * 0.9})`;
+      s.fillRect(0, 0, this.VW, this.VH);
     }
   }
 }

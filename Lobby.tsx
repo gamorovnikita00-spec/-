@@ -68,11 +68,8 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu }: {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#0b0814]">
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="relative" style={{ width: 'min(100vw, calc(100vh * 384 / 224))' }}>
-          <canvas ref={cvRef} className="pixelated block h-auto w-full" />
-        </div>
-      </div>
+      {/* сцена сама подгоняет размер канваса под окно и масштаб пикселей, как в подземелье */}
+      <canvas ref={cvRef} className="pixelated absolute left-0 top-0" />
 
       {/* верхняя панель: кошельки и кнопка выхода */}
       <div className="absolute left-3 right-3 top-3 z-10 flex items-start justify-between gap-2">
