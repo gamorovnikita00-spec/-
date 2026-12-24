@@ -91,6 +91,12 @@ function getDarkCv(w: number, h: number) {
 const DARKNESS = [0.52, 0.46, 0.58];
 
 // ------------------------------------------------------------------ world
+function tracerRgb(id: string | null): string {
+  if (id === 'tracer-fire') return '255,122,42';
+  if (id === 'tracer-ice') return '159,233,255';
+  return '255,255,255';
+}
+
 function tracerColor(id: string, age: number, i: number): string {
   // радужный: цвет меняется со временем полёта и вдоль хвоста
   if (id === 'tracer-rainbow') return `hsl(${Math.floor((age * 720 + i * 40) % 360)} 100% 65%)`;
@@ -216,10 +222,11 @@ export function drawGame(g: Game) {
       const a = b.tr[i - 1]; const c = b.tr[i];
       const k = i / b.tr.length;
       ctx.strokeStyle = tracerColor(b.tracer, age, i);
-      ctx.globalAlpha = 0.15 + 0.6 * k;
-      ctx.lineWidth = 1 + 2 * k;
+      ctx.globalAlpha = 0.35 + 0.65 * k;
+      ctx.lineWidth = 2 + 3 * k;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
     }
+    glow(ctx, b.x, b.y, 8, tracerRgb(b.tracer), 0.8);
   }
   ctx.globalAlpha = 1;
 
@@ -255,6 +262,12 @@ export function drawGame(g: Game) {
       if (b.style === 'eorb' || b.style === 'orb' || b.style === 'fireball' || b.style === 'void' || b.style === 'rocket') punch(b.x, b.y, 16, 0.5);
     }
     for (const t of g.turrets) punch(t.x, t.y, 26, 0.6);
+    // трассеры своих пуль освещают тьму, иначе хвост почти не виден
+    for (const b of g.bullets) {
+      if (!b.tracer || !b.friendly) continue;
+      punch(b.x, b.y, 24, 0.7);
+      if (b.tr.length) punch(b.tr[0].x, b.tr[0].y, 14, 0.4);
+    }
     ctx.drawImage(dc, 0, 0);
   }
 
@@ -394,8 +407,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, g: Game) {
 
   // рывок — полупрозрачные силуэты-призраки позади
   for (const tr of p.trail) {
-    const a = Math.max(0, tr.t / 0.26) * 0.32;
-    drawSpr(ctx, s, 0, tr.x, tr.y + 8, { flip: p.face < 0, alpha: a, tint: '#7be6a0' });
+    const a = Math.max(0, Math.min(1, tr.t / 0.3)) * 0.32;
+    drawSpr(ctx, s, 0, tr.x, tr.y + 8, { flip: p.face < 0, alpha: a, tint: g.trailColor ?? '#7be6a0' });
   }
 
   let sx = p.scaleX; let sy = p.scaleY;

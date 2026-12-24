@@ -74,6 +74,7 @@ export class Game {
   // компаньон похода (или null): его бонус применяется сразу при создании героя
   companion: string | null = null;
   trailColor: string | null = null;
+  ghostT = 0; // таймер цветных силуэтов при ходьбе (косметика-след)
   tracerId: string | null = null;
 
   constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null; cosmetics?: { trail?: string | null; tracer?: string | null } } = {}) {
@@ -594,6 +595,11 @@ export class Game {
     if (p.hurtT > 0) p.hurtT = Math.max(0, p.hurtT - dt);
     for (const t of p.trail) t.t -= dt;
     if (p.trail.length) p.trail = p.trail.filter((t) => t.t > 0);
+    // косметика-след: при ходьбе оставляем цветные силуэты, как у рывка
+    if (this.trailColor && p.moving && !p.dash) {
+      this.ghostT -= dt;
+      if (this.ghostT <= 0) { this.ghostT = 0.07; p.trail.push({ x: p.x, y: p.y, t: 0.3 }); if (p.trail.length > 10) p.trail.shift(); }
+    }
 
     const b = p.walkBlend;
     const phase = p.walkPhase * Math.PI; // один шаг = половина цикла
@@ -1733,7 +1739,7 @@ export class Game {
     const lv = this.level;
     for (const b of this.bullets) {
       b.life -= dt; b.spawn += dt;
-      if (b.tracer) { b.tr.push({ x: b.x, y: b.y }); if (b.tr.length > 8) b.tr.shift(); }
+      if (b.tracer) { b.tr.push({ x: b.x, y: b.y }); if (b.tr.length > 14) b.tr.shift(); }
       if (b.accel) { const s = 1 + b.accel * dt; b.vx *= s; b.vy *= s; }
       if (b.friction) { const s = Math.max(0, 1 - b.friction * dt); b.vx *= s; b.vy *= s; if (b.fuse && Math.hypot(b.vx, b.vy) < 12) { b.vx = 0; b.vy = 0; } }
       if (b.homing && b.friendly) {
