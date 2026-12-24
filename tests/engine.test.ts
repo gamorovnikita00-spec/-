@@ -255,5 +255,21 @@ for (const floor of [2, 3]) {
   }
   check('soak: 4 heroes x 3 floors, no exceptions', errors === 0, { renders, errors });
 }
+// 8) скелет на границе погони (около 120 px) не дрожит на месте: он подходит к игроку
+{
+  g.loadFloor(2); g.state = 'playing'; g.perkDelay = -1;
+  const room = g.level.rooms.find((r: any) => r.type === 'combat')!;
+  room.state = 'active';
+  g.enemies.length = 0;
+  g.player.x = (room.x + room.w / 2) * T; g.player.y = (room.y + room.h / 2) * T;
+  const side = g.roomAt(g.player.x + 110, g.player.y, 0) === room ? 110 : -110;
+  const sk = g.spawnEnemy('skeleton', g.player.x + side, g.player.y, room.id); sk.spawn = 0;
+  const x0 = sk.x; const y0 = sk.y;
+  tick(360);
+  const moved = Math.hypot(sk.x - x0, sk.y - y0);
+  const d = Math.hypot(sk.x - g.player.x, sk.y - g.player.y);
+  check('skeleton near chase boundary keeps approaching (no jitter at 120px)', d < 105, { moved: Math.round(moved), dist: Math.round(d) });
+  room.state = 'cleared';
+}
 import { done } from './stub';
 done('engine');

@@ -477,7 +477,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
     frame = walkFrame(s, beat, e.walkBlend);
     bob = e.bobY;
   } else if (s.frames.length === 3) { frame = moving ? [1, 0, 2, 0][Math.floor(e.anim * 8) % 4] : 0; bob = moving && Math.floor(e.anim * 8) % 2 ? -1 : 0; }
-  else if (def.id === 'bat') { frame = Math.floor(e.anim * 14) % 2; bob = Math.sin(e.anim * 6) * 2 - 6; }
+  else if (def.ai === 'bat') { frame = Math.floor(e.anim * 14) % 2; bob = Math.sin(e.anim * 6) * 2 - 6; }
   else if (def.id === 'lich') { frame = Math.floor(e.anim * 3) % 2; }
   else if (def.ai === 'slime' || def.ai === 'slimeKing') {
     const hop = e.st === 'hop' || e.st === 'jump';
