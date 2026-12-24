@@ -19,5 +19,5 @@
     "noUncheckedSideEffectImports": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["main.tsx", "App.tsx", "vite-env.d.ts", "game"]
+  "include": ["main.tsx", "App.tsx", "Lobby.tsx", "ui.tsx", "vite-env.d.ts", "game"]
 }

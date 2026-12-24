@@ -102,6 +102,9 @@ export const WEAPONS: WeaponDef[] = [
 
 export const WEAPON_BY_ID: Record<string, WeaponDef> = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));
 
+// оружие, которое продаётся только у Торговки: из сундуков не выпадает
+export const SHOP_ONLY_WEAPONS = new Set(['shuriken', 'flail', 'harpoon', 'firebow', 'icesword', 'lavahammer']);
+
 export function rollWeapon(tier: number, floor: number): WeaponDef {
   // tier 0: wooden, 1: silver, 2: gold
   const weights = [0, 0, 0, 0, 0];
@@ -118,7 +121,7 @@ export function rollWeapon(tier: number, floor: number): WeaponDef {
     r -= weights[i];
     if (r <= 0) { rar = i; break; }
   }
-  const pool = WEAPONS.filter((w) => w.rarity === rar && w.id !== 'pistol');
+  const pool = WEAPONS.filter((w) => w.rarity === rar && w.id !== 'pistol' && !SHOP_ONLY_WEAPONS.has(w.id));
   return pool[Math.floor(Math.random() * pool.length)];
 }
 

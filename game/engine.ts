@@ -7,6 +7,7 @@ import { runAI } from './ai';
 import { drawGame } from './render';
 import { sfx, initAudio, setMusic, musicTick } from './audio';
 import { getSettings } from './settings';
+import { COMPANION_BY_ID } from './companions';
 import type { Bullet, Chest, Enemy, Fx, FloatText, HeroDef, Particle, Pickup, Player, Prop, Turret, WeaponDrop } from './types';
 
 export interface Stats { kills: number; coins: number; time: number; floor: number; hero: string; best: number; streak: number; killsBy: Record<string, number> }
@@ -64,13 +65,18 @@ export class Game {
   victory = false;
   private handlers: [EventTarget, string, EventListener, AddEventListenerOptions?][] = [];
 
-  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks) {
+  // компаньон похода (или null): его бонус применяется сразу при создании героя
+  companion: string | null = null;
+
+  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null } = {}) {
     this.cv = cv; this.ui = ui; this.cb = cb;
     this.ctx = cv.getContext('2d')!;
     this.uctx = ui.getContext('2d')!;
     initSprites();
     try { this.bestFloor = Number(localStorage.getItem('ember_best') || 0); } catch { this.bestFloor = 0; }
     this.player = this.createPlayer(hero);
+    const comp = opts.companion ? COMPANION_BY_ID[opts.companion] : undefined;
+    if (comp) { this.companion = comp.id; comp.apply(this.player); }
     this.touch.on = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     this.resize();
     this.loadFloor(1);
