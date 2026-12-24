@@ -433,7 +433,69 @@ export const COMPANION_SPRITES: Record<string, SpriteSrc> = {
 };
 
 export const HERO_SPRITES: Record<string, SpriteSrc> = { knight, rogue, wizard, engineer, paladin, hunter, berserker };
-export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich };
+// ---------- НОВЫЕ ВРАГИ И БОСС (варианты с собственным рисунком) ----------
+// Гоблин-громила: шлем, плечи, кожаный доспех
+const goblinBrute = humanoid(
+  [
+    '.....iii', '....iIii', '...iiiii', '..iIIIII', '..gggggg', '..gegggg',
+    '..gggtgg', '..GGGGGG', '.wwwwwww', '.wWwwwwW', '..bbbbbb', '...wwwww',
+  ],
+  { g: '#5d9c3a', G: '#3c6e26', i: '#9aa0b4', I: '#5b6075', e: '#ffe14a', t: '#f5f5e0', w: '#6b3f20', W: '#3e2410', b: '#3a3f52', p: '#5c3a1c', q: '#44290f', f: '#2b1a0a' },
+);
+
+// Костяной лучник: капюшон поверх черепа
+const boneArcher = humanoid(
+  [
+    '......cc', '.....cCC', '....cCCc', '...cwwwc', '...cwkwk', '....wwWW',
+    '.....wWW', '.......W', '..wwwWwk', '.w.wkWwk', '.w.wWkWk', '....wwWW',
+  ],
+  { c: '#3a3050', C: '#4f4268', w: '#f0ebdc', W: '#b9b29c', k: '#1b1b24', p: '#e0dac6', q: '#b9b29c', f: '#cfc9b4' },
+);
+
+// Кровавая летучая мышь: те же крылья, но алые с жёлтыми глазами
+const bloodBat: SpriteSrc = { w: 16, frames: [batA, batB], pal: { p: '#b0203a', P: '#e8506a', d: '#4a0c18', e: '#ffe14a', f: '#ffffff' } };
+
+// Ледяной культист: синяя мантия
+const frostMage: SpriteSrc = {
+  w: 16,
+  frames: mage.frames,
+  pal: { d: '#16344a', R: '#5ec8ff', r: '#2a6a9a', k: '#06101a', e: '#e8fbff' },
+};
+
+// Клыкач: тёмный вепрь с белыми клыками
+const boarTusker: SpriteSrc = {
+  w: 16,
+  frames: boar.frames,
+  pal: { b: '#5a3a22', B: '#3a2414', t: '#fffbe0', e: '#ff3a2a', n: '#c08060', k: '#1a0a0a', d: '#1a120a' },
+};
+
+// Огр-страж: стальной доспех поверх огра
+const ogreGuard: SpriteSrc = {
+  w: 20,
+  frames: ogre.frames,
+  pal: { g: '#7d8a9a', G: '#4a5566', e: '#ffdd33', x: '#e8f0f8', c: '#9aa6b4', b: '#d8e0ea', d: '#2a2e36' },
+};
+
+// Костяной король: 24 px, золотая корона и рёбра
+const boneKing: SpriteSrc = {
+  w: 24,
+  frames: [[
+    '...y...y...y', '...yy..yy..y', '..yYyyYyyYyy', '..yyyyyyyyyy', '...wwwwwwwww', '..wwwwwwwwww',
+    '..wwkkwwkkww', '..wwkrwwrkww', '..wwwwwwwwww', '...wwwWWWwww', '....wkWWkw..', '.....WWWW...',
+    '.....wwww...', '..wwwWwwWwww', '..w.wWwwWw.w', '..w.wWwwWw.w', '..wwwWwwWwww', '.....wwww...',
+    '.....WwwW...', '....wwwwww..', '...wwwwwwww.', '..wwwwwwwwww', '..wwwwwwwwww', '..W..WWWW..W',
+  ]],
+  pal: { y: '#ffc83d', Y: '#e0462f', w: '#f0ebdc', W: '#b9b29c', k: '#1b1b24', r: '#ff4a4a' },
+};
+
+// Огр-тиран: бронзовый огр с рогами
+const ogreTyrant: SpriteSrc = {
+  w: 20,
+  frames: [['.b......b.', ...ogre.frames[0].slice(1)]],
+  pal: { g: '#a0603a', G: '#6a3a20', e: '#ff3a1a', x: '#fff4e0', c: '#5a2a1a', b: '#e0a040', d: '#2a1208' },
+};
+
+export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich, goblinBrute, boneArcher, bloodBat, frostMage, boarTusker, ogreGuard, boneKing, ogreTyrant };
 export const PROP_SPRITES: Record<string, SpriteSrc> = {
   crate, barrel, pillar, heart,
   chest0: chest('#a8743a', '#7a5028', '#ffd23f'),

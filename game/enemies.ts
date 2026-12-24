@@ -15,15 +15,15 @@ export const ENEMIES: Record<string, EnemyDef> = {
   turret: D({ id: 'turret', name: 'Турель', hp: 36, speed: 0, r: 6, sprite: 'e_turret', ai: 'turret', contact: 0, minFloor: 3, weight: 3, cost: 1.6, coins: [1, 2], immovable: true }),
   ogre: D({ id: 'ogre', name: 'Огр', hp: 110, speed: 34, r: 8, sprite: 'e_ogre', ai: 'ogre', contact: 2, minFloor: 3, weight: 3, cost: 4.2, coins: [4, 7] }),
   // варианты обычных врагов: те же спрайты и поведение, но крупнее, злее и появляются на более глубоких этажах
-  goblinBrute: D({ id: 'goblinBrute', name: 'Гоблин-громила', hp: 42, speed: 46, r: 7, sprite: 'e_goblin', ai: 'chaser', contact: 2, minFloor: 4, weight: 4, cost: 2.6, coins: [2, 4], scale: 1.35 }),
-  boneArcher: D({ id: 'boneArcher', name: 'Костяной лучник', hp: 22, speed: 40, r: 5, sprite: 'e_skeleton', ai: 'archer', contact: 1, minFloor: 3, weight: 5, cost: 1.8, coins: [2, 3] }),
-  bloodBat: D({ id: 'bloodBat', name: 'Кровавая летучая мышь', hp: 16, speed: 86, r: 5, sprite: 'e_bat', ai: 'bat', contact: 1, minFloor: 2, weight: 4, cost: 1.2, coins: [1, 2], fly: true, scale: 1.2 }),
-  frostMage: D({ id: 'frostMage', name: 'Ледяной культист', hp: 30, speed: 38, r: 5, sprite: 'e_mage', ai: 'mage', contact: 1, minFloor: 4, weight: 4, cost: 2.6, coins: [2, 4], held: 'w_staff' }),
-  boarTusker: D({ id: 'boarTusker', name: 'Клыкач', hp: 52, speed: 46, r: 7, sprite: 'e_boar', ai: 'boar', contact: 2, minFloor: 4, weight: 4, cost: 2.4, coins: [2, 4], scale: 1.2 }),
-  ogreGuard: D({ id: 'ogreGuard', name: 'Огр-страж', hp: 150, speed: 34, r: 9, sprite: 'e_ogre', ai: 'ogre', contact: 2, minFloor: 5, weight: 2, cost: 5, coins: [5, 8], scale: 1.2 }),
+  goblinBrute: D({ id: 'goblinBrute', name: 'Гоблин-громила', hp: 42, speed: 46, r: 7, sprite: 'e_goblinBrute', ai: 'chaser', contact: 2, minFloor: 4, weight: 4, cost: 2.6, coins: [2, 4], scale: 1.2 }),
+  boneArcher: D({ id: 'boneArcher', name: 'Костяной лучник', hp: 22, speed: 40, r: 5, sprite: 'e_boneArcher', ai: 'archer', contact: 1, minFloor: 3, weight: 5, cost: 1.8, coins: [2, 3], held: 'w_bow' }),
+  bloodBat: D({ id: 'bloodBat', name: 'Кровавая летучая мышь', hp: 16, speed: 86, r: 5, sprite: 'e_bloodBat', ai: 'bat', contact: 1, minFloor: 2, weight: 4, cost: 1.2, coins: [1, 2], fly: true, scale: 1.2 }),
+  frostMage: D({ id: 'frostMage', name: 'Ледяной культист', hp: 30, speed: 38, r: 5, sprite: 'e_frostMage', ai: 'mage', contact: 1, minFloor: 4, weight: 4, cost: 2.6, coins: [2, 4], held: 'w_staff' }),
+  boarTusker: D({ id: 'boarTusker', name: 'Клыкач', hp: 52, speed: 46, r: 7, sprite: 'e_boarTusker', ai: 'boar', contact: 2, minFloor: 4, weight: 4, cost: 2.4, coins: [2, 4], scale: 1.2 }),
+  ogreGuard: D({ id: 'ogreGuard', name: 'Огр-страж', hp: 150, speed: 34, r: 9, sprite: 'e_ogreGuard', ai: 'ogre', contact: 2, minFloor: 5, weight: 2, cost: 5, coins: [5, 8], scale: 1.2 }),
   // боссы: новые Король костей и Огр-тиран (их выбирает движок по этажам)
-  boneKing: D({ id: 'boneKing', name: 'Костяной король', hp: 640, speed: 28, r: 12, sprite: 'e_skeleton', ai: 'lich', contact: 1, minFloor: 99, weight: 0, cost: 0, coins: [25, 35], boss: true, fly: true, scale: 1.8 }),
-  ogreTyrant: D({ id: 'ogreTyrant', name: 'Огр-тиран', hp: 760, speed: 30, r: 12, sprite: 'e_ogre', ai: 'ogre', contact: 2, minFloor: 99, weight: 0, cost: 0, coins: [25, 35], boss: true, scale: 1.5 }),
+  boneKing: D({ id: 'boneKing', name: 'Костяной король', hp: 640, speed: 28, r: 12, sprite: 'e_boneKing', ai: 'lich', contact: 1, minFloor: 99, weight: 0, cost: 0, coins: [25, 35], boss: true, fly: true, scale: 1.2 }),
+  ogreTyrant: D({ id: 'ogreTyrant', name: 'Огр-тиран', hp: 760, speed: 30, r: 12, sprite: 'e_ogreTyrant', ai: 'ogre', contact: 2, minFloor: 99, weight: 0, cost: 0, coins: [25, 35], boss: true, scale: 1.2 }),
   slimeKing: D({ id: 'slimeKing', name: 'Король слизней', hp: 560, speed: 26, r: 13, sprite: 'e_slimeKing', ai: 'slimeKing', contact: 1, minFloor: 99, weight: 0, cost: 0, coins: [20, 30], boss: true }),
   lich: D({ id: 'lich', name: 'Лич-король', hp: 520, speed: 30, r: 10, sprite: 'e_lich', ai: 'lich', contact: 1, minFloor: 99, weight: 0, cost: 0, coins: [20, 30], boss: true, fly: true }),
 };
