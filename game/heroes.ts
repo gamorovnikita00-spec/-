@@ -10,7 +10,17 @@ export const HEROES: HeroDef[] = [
   { id: 'berserker', name: 'Грим', title: 'Берсерк', desc: 'Ярость важнее брони. Бьёт сильно и часто рискует.', skillName: 'Ярость', skillDesc: '6 сек: урон x1.6', skillCd: 15, hp: 6, armor: 3, energy: 150, speed: 84, weapons: ['wrench', 'revolver'], color: '#c0392b', price: 600 },
 ];
 
-export interface Perk { id: string; name: string; desc: string; icon: string; apply: (p: Player) => void }
+export interface Perk { id: string; name: string; desc: string; icon: string; apply: (p: Player) => void; weapon?: boolean }
+
+// баффы оружия: выбираются после победы над боссом, меняют все выпущенные пули (оружие с обычными пулями)
+export const WEAPON_BUFFS: Perk[] = [
+  { id: 'ricochet', name: 'Рикошет', desc: 'Пули отскакивают от стен: +2 отскока', icon: '↩️', weapon: true, apply: (p) => { p.mods.bounce += 2; } },
+  { id: 'freeze', name: 'Заморозка', desc: 'Попадание замедляет врага на 1.5 с', icon: '🧊', weapon: true, apply: (p) => { p.mods.slow = 1.5; } },
+  { id: 'ignite', name: 'Поджог', desc: 'Пули поджигают врагов: +2.5 урона от огня', icon: '🔥', weapon: true, apply: (p) => { p.mods.burn += 2.5; } },
+  { id: 'seek', name: 'Самонаведение', desc: 'Пули слегка поворачивают к ближайшему врагу', icon: '🎯', weapon: true, apply: (p) => { p.mods.homing += 4; } },
+  { id: 'boom', name: 'Взрывные пули', desc: 'Каждая пуля взрывается в области', icon: '💥', weapon: true, apply: (p) => { p.mods.blast += 22; } },
+  { id: 'heavy', name: 'Тяжёлые пули', desc: '+25% урона от пуль', icon: '🔨', weapon: true, apply: (p) => { p.mods.wdmg *= 1.25; } },
+];
 
 export const PERKS: Perk[] = [
   { id: 'dmg', name: 'Мощь', desc: '+20% к урону', icon: '⚔️', apply: (p) => { p.mods.dmg *= 1.2; } },

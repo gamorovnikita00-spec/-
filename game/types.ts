@@ -45,7 +45,9 @@ export interface Player {
   charge: number; spin: number; swing: { t: number; max: number; dir: number; arc: number; ang: number; w: WeaponDef } | null;
   kick: number; coins: number;
   queue: { t: number; w: WeaponInst; frac: number }[];
-  mods: { dmg: number; rate: number; crit: number; speed: number; pierce: number; vamp: number; magnet: number; armorRegen: number };
+  mods: { dmg: number; rate: number; crit: number; speed: number; pierce: number; vamp: number; magnet: number; armorRegen: number;
+    // баффы пуль (за победу над боссом): добавляются к каждой выпущенной пуле
+    bounce: number; slow: number; burn: number; homing: number; blast: number; wdmg: number };
   clickT: number;
 }
 

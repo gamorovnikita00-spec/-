@@ -2,7 +2,7 @@ import { generateLevel, type Level, type Room } from './level';
 import { renderMap, initSprites, paintDecal, THEMES, T } from './sprites';
 import { ENEMIES, SPAWNABLE } from './enemies';
 import { WEAPON_BY_ID, mkWeapon, rollWeapon, type WeaponDef, type WeaponInst } from './weapons';
-import { HEROES, PERKS, type Perk } from './heroes';
+import { HEROES, PERKS, WEAPON_BUFFS, type Perk } from './heroes';
 import { runAI } from './ai';
 import { drawGame } from './render';
 import { sfx, initAudio, setMusic, musicTick } from './audio';
@@ -65,6 +65,8 @@ export class Game {
   bestFloor = 0;
   cb: Callbacks;
   pendingPerk = false;
+  bossBuff = false; // после босса сначала предлагаем бафф оружия
+  offeredBuff = false; // текущий выбор — бафф, после него будет обычный выбор перков
   victory = false;
   private handlers: [EventTarget, string, EventListener, AddEventListenerOptions?][] = [];
 
@@ -95,7 +97,7 @@ export class Game {
       walkPhase: 0, walkBlend: 0, idleT: 0, turnT: 0, stepParity: 0,
       bobY: 0, scaleX: 1, scaleY: 1, animFrame: 0, squashT: 0, hurtT: 0, trail: [], deathT: 0,
       skillCd: 0, rageT: 0, dual: 0, buff: 0, dash: null, charge: 0, spin: 0, swing: null, kick: 0, coins: 0, queue: [],
-      mods: { dmg: 1, rate: 1, crit: 0, speed: 1, pierce: 0, vamp: 0, magnet: 1, armorRegen: 1 }, clickT: 0,
+      mods: { dmg: 1, rate: 1, crit: 0, speed: 1, pierce: 0, vamp: 0, magnet: 1, armorRegen: 1, bounce: 0, slow: 0, burn: 0, homing: 0, blast: 0, wdmg: 1 }, clickT: 0,
     };
   }
 
@@ -790,6 +792,7 @@ export class Game {
           let speed = d.speed * (0.94 + Math.random() * 0.12);
           let dmg = d.dmg * dmgMul;
           let pierce = d.pierce + p.mods.pierce;
+          dmg *= p.mods.wdmg;
           if (d.charge > 0) {
             dmg *= 0.35 + 0.65 * frac; speed *= 0.55 + 0.45 * frac;
             if (frac > 0.95) { pierce += 1; }
@@ -798,7 +801,8 @@ export class Game {
           if (crit) dmg *= 2;
           const b = this.mkBullet({
             x: m.x, y: m.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dmg, r: d.r, life: d.life, style: d.style, pierce,
-            bounce: d.bounce, blast: d.blast, burn: d.burn, slow: d.slow, homing: d.homing, knock: d.knock, crit, fuse: d.fuse, pull: d.pull,
+            bounce: d.bounce + p.mods.bounce, blast: d.blast + p.mods.blast, burn: d.burn + p.mods.burn, slow: Math.max(d.slow, p.mods.slow),
+            homing: d.homing + p.mods.homing, knock: d.knock, crit, fuse: d.fuse, pull: d.pull,
           });
           if (d.style === 'rocket') b.accel = 1.2;
           if (d.style === 'grenade') b.friction = 1.5;
@@ -1306,6 +1310,7 @@ export class Game {
       this.chests.push({ x: cx + 36, y: cy + 10, tier: 2, open: false, t: 0 });
       this.spawnPickup(cx, cy + 20, 'heart', 2);
       this.boss = null;
+      this.bossBuff = true;
       this.shake(6);
       this.banner = { text: 'ПОБЕДА!', sub: 'Выберите награду', t: 2.5 };
       sfx('win');
@@ -1340,16 +1345,21 @@ export class Game {
 
   offerPerks() {
     if (this.state === 'dead') return;
-    const opts = [...PERKS].sort(() => Math.random() - 0.5).slice(0, 3);
+    this.offeredBuff = this.bossBuff;
+    const pool = this.bossBuff ? WEAPON_BUFFS : PERKS;
+    this.bossBuff = false;
+    const opts = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
     this.state = 'perk';
     this.mouse.down = false;
     this.cb.onPerks(opts);
   }
   choosePerk(id: string) {
-    const pk = PERKS.find((x) => x.id === id);
+    const pk = [...PERKS, ...WEAPON_BUFFS].find((x) => x.id === id);
     if (pk) { pk.apply(this.player); this.text(this.player.x, this.player.y - 18, pk.name, '#ffe36b'); sfx('pick'); }
     this.pendingPerk = false;
     this.state = 'playing';
+    // после баффа оружия сразу показываем обычный выбор перков
+    if (this.offeredBuff) { this.offeredBuff = false; this.perkDelay = 0.4; }
   }
   continueAfterWin() {
     this.state = 'playing';
