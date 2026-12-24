@@ -313,4 +313,22 @@ import { done } from './stub';
   check('below 33% -> phase 3', fb.phase === 3 && fb.st === 'phase');
 }
 
+// 10) огненное кольцо: жжёт, только если игрок стоит в его полосе
+{
+  g.loadFloor(2); g.state = 'playing';
+  let hits = 0; const realHurt = anyG.hurtPlayer;
+  anyG.hurtPlayer = () => { hits++; };
+  g.player.x = 200; g.player.y = 200;
+  g.fireRings = [{ x: 200 + 23, y: 200, t: 6, cd: 0 }];
+  anyG.updateFireRings(1 / 60);
+  check('fire ring burns when stepped in', hits === 1, { hits });
+  anyG.updateFireRings(1 / 60);
+  check('fire ring: no repeat within cooldown', hits === 1, { hits });
+  g.fireRings = [{ x: 200 + 60, y: 200, t: 6, cd: 0 }];
+  anyG.updateFireRings(1 / 60);
+  check('fire ring: outside its band does not burn', hits === 1, { hits });
+  anyG.hurtPlayer = realHurt;
+  g.fireRings = [];
+}
+
 done('engine');

@@ -212,6 +212,7 @@ export function drawGame(g: Game) {
     else if (b.style === 'eslime') glow(ctx, b.x, b.y, 8, '120,255,120', 0.4);
     else if (b.style === 'rocket') glow(ctx, b.x, b.y, 12, '255,170,60', 0.6);
     else if (b.style === 'bullet' || b.style === 'heavy' || b.style === 'smg' || b.style === 'rifle') glow(ctx, b.x, b.y, 6, '255,220,120', 0.35);
+    else if (b.style === 'ash') glow(ctx, b.x, b.y, 7, '200,190,180', 0.4);
   }
 
   // трассеры: цветной хвост за своими пулями (косметика)
@@ -227,6 +228,21 @@ export function drawGame(g: Game) {
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
     }
     glow(ctx, b.x, b.y, 8, tracerRgb(b.tracer), 0.8);
+  }
+  ctx.globalAlpha = 1;
+
+  // огненные кольца финального босса: язычки пламени по кругу, видно, где жжёт
+  for (const r of g.fireRings) {
+    if (!vis(r.x, r.y, 40)) continue;
+    const fade = Math.min(1, r.t / 0.6);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2 + g.time * 1.8;
+      const flick = 0.5 + 0.5 * Math.sin(g.time * 14 + k * 2.1);
+      const x = r.x + Math.cos(a) * 23; const y = r.y + Math.sin(a) * 23;
+      ctx.globalAlpha = fade * (0.55 + 0.45 * flick);
+      ctx.fillStyle = flick > 0.5 ? '#ffb040' : '#ff5a1a';
+      fillCircle(ctx, x, y - 2 - flick * 3, 2.5 + flick);
+    }
   }
   ctx.globalAlpha = 1;
 

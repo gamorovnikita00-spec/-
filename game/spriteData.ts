@@ -495,7 +495,41 @@ const ogreTyrant: SpriteSrc = {
   pal: { g: '#a0603a', G: '#6a3a20', e: '#ff3a1a', x: '#fff4e0', c: '#5a2a1a', b: '#e0a040', d: '#2a1208' },
 };
 
-export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich, goblinBrute, boneArcher, bloodBat, frostMage, boarTusker, ogreGuard, boneKing, ogreTyrant };
+// Владыка Пепла (финальный босс): 24 px, капюшон, корона из пламени, пепельный плащ с трещинами
+const finalBoss: SpriteSrc = {
+  w: 24,
+  frames: [
+    [
+    '..........fFFf..........', '........fFFffFFf........',
+    '...f...fFFf..fFFf...f...', '..fFf.fFFf....fFFf.fFf..',
+    '...kddddddddddddddddk...', '..kddddddddddddddddddk..',
+    '..kdkeddddddddddddekdk..', '..kdeEddddddddddddEedk..',
+    '..kddddddddddddddddddk..', '.kkDDkkkkkkddkkkkkkDDkk.',
+    'kDDDDDddddddddddddDDDDDk', 'kDDdddDddddddddddDdddDDk',
+    'kDdrdDDddddddddddDDdrdDk', 'kdddrdDddddddddddDdrdddk',
+    'kddddddddddddddddddddddk', '..kaaaaaaaaaaaaaaaaaak..',
+    '..kaAaaaaaaaaaaaaaaAak..', '...kaaaaaaaaaaaaaaaak...',
+    '...kaaaaaaaaaaaaaaaak...', '....kaaaaaaaaaaaaaak....',
+    '....kkkkkkkkkkkkkkkk....', 'kkkkkkkkkkkkkkkkkkkkkkkk',
+    ],
+    [
+    '...........FF...........', '........ffFffFff........',
+    '..f....fFFf..fFFf....f..', '.fFf.fFFf......fFFf.fFf.',
+    '...kddddddddddddddddk...', '..kddddddddddddddddddk..',
+    '..kdkeddddddddddddekdk..', '..kdeEddddddddddddEedk..',
+    '..kddddddddddddddddddk..', '.kkDDkkkkkkddkkkkkkDDkk.',
+    'kDDDDDddddddddddddDDDDDk', 'kDDdddDddddddddddDdddDDk',
+    'kDdrdDDddddddddddDDdrdDk', 'kdddrdDddddddddddDdrdddk',
+    'kddddddddddddddddddddddk', '..kaaaaaaaaaaaaaaaaaak..',
+    '..kaAaaaaaaaaaaaaaaAak..', '...kaaaaaaaaaaaaaaaak...',
+    '...kaaaaaaaaaaaaaaaak...', '....kaaaaaaaaaaaaaak....',
+    '....kkkkkkkkkkkkkkkk....', 'kkkkkkkkkkkkkkkkkkkkkkkk',
+    ],
+  ],
+  pal: { k: '#120c10', d: '#2a2230', D: '#5a4d60', a: '#6e6a70', A: '#b8b2b0', e: '#ffe14a', E: '#ff6a2a', f: '#ffb040', F: '#ff5a1a', r: '#ff3a1a' },
+};
+
+export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich, goblinBrute, boneArcher, bloodBat, frostMage, boarTusker, ogreGuard, boneKing, ogreTyrant, finalBoss };
 export const PROP_SPRITES: Record<string, SpriteSrc> = {
   crate, barrel, pillar, heart,
   chest0: chest('#a8743a', '#7a5028', '#ffd23f'),
