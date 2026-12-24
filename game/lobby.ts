@@ -23,6 +23,15 @@ export const LOBBY_SOLIDS: Box[] = [
   { x: 8, y: 196, w: 20, h: 18 },   // горшок с цветком
   { x: 484, y: 196, w: 20, h: 18 }, // второй горшок
   { x: 294, y: 118, w: 16, h: 12 }, // колонна у центра
+  // декорации по комнате
+  { x: 40, y: 214, w: 10, h: 10 },  // бочка
+  { x: 54, y: 222, w: 10, h: 10 },  // бочка
+  { x: 126, y: 210, w: 14, h: 14 }, // ящики
+  { x: 180, y: 70, w: 30, h: 10 },  // стол у стены
+  { x: 176, y: 124, w: 10, h: 10 }, // колонна с факелом
+  { x: 360, y: 124, w: 10, h: 10 }, // колонна с факелом
+  { x: 372, y: 214, w: 14, h: 10 }, // мешки
+  { x: 470, y: 226, w: 10, h: 10 }, // бочка у портала
 ];
 
 // Границы, по которым можно ходить (внутри стен)
@@ -399,6 +408,55 @@ export class LobbyScene {
     this.R(px - 10, py - 6, 20, 10, '#8a4b2a'); this.R(px - 11, py - 6, 22, 2, '#b06a3a');
   }
 
+  // декорации: бочки, ящики, стол, колонны с факелами, мешки, знамёна, паутина, грибы, лужа
+  private drawDecor() {
+    const c = this.ctx;
+    const th = THEMES[0];
+    const t = this.time;
+    const barrel = (x: number, y: number) => {
+      this.R(x, y, 10, 10, '#6b4a2a'); this.R(x + 1, y - 1, 8, 1, '#8a5a2b');
+      this.R(x, y + 2, 10, 1, '#3a2a18'); this.R(x, y + 6, 10, 1, '#3a2a18');
+    };
+    const crate = (x: number, y: number) => {
+      this.R(x, y, 14, 14, '#8a5a2b'); this.R(x, y, 14, 1, '#b07a40');
+      this.R(x + 6, y, 1, 14, '#5c3a1c'); this.R(x, y + 6, 14, 1, '#5c3a1c');
+    };
+    barrel(40, 214); barrel(54, 222); barrel(470, 226);
+    crate(126, 210);
+    // стол у стены: кружка и склянка
+    this.R(180, 70, 30, 4, '#8a5a2b'); this.R(182, 74, 3, 6, '#5c3a1c'); this.R(205, 74, 3, 6, '#5c3a1c');
+    this.R(186, 66, 3, 4, '#e8e8f0'); this.R(198, 65, 2, 5, '#3fbf5f');
+    // колонны с факелами наверху
+    for (const x of [176, 360]) {
+      this.R(x, 84, 10, 50, '#4a4f78'); this.R(x - 2, 82, 14, 4, '#6b70a0'); this.R(x - 2, 130, 14, 4, '#3a3f66');
+      const f = Math.sin(t * 13 + x) * 0.5 + 0.5;
+      this.R(x + 4, 78 - Math.round(f), 2, 3 + Math.round(f), '#ff9a2a');
+      this.glow(x + 5, 80, 26, th.glow, 0.25 + 0.05 * f);
+    }
+    // мешки в углу
+    this.R(372, 214, 14, 10, '#7a6a4a'); this.R(374, 211, 10, 3, '#7a6a4a'); this.R(377, 210, 4, 2, '#5c4a2a');
+    // знамёна на стене, между факелами
+    for (const x of [132, 252, 372]) {
+      this.R(x, 6, 10, 1, '#6b4a2a');
+      this.R(x + 1, 7, 8, 24, '#6e2b33'); this.R(x + 1, 30, 8, 2, '#6e2b33');
+      this.R(x + 4, 14, 2, 8, '#ffc83d'); this.R(x + 3, 17, 4, 2, '#ffc83d');
+    }
+    // паутина в углах
+    c.strokeStyle = 'rgba(230,230,240,0.22)'; c.lineWidth = 1;
+    for (const [x, y, sx] of [[10, 48, 1], [502, 48, -1]] as const) {
+      c.beginPath();
+      for (let i = 0; i < 4; i++) { c.moveTo(x, y); c.lineTo(x + sx * (4 + i * 4), y + 4 + i * 2); }
+      c.stroke();
+      c.beginPath(); c.arc(x, y, 6, 0, Math.PI / 2); c.stroke();
+    }
+    // светящиеся грибы у стены и лужа на полу
+    for (const [x, y] of [[200, 232], [206, 230], [203, 236], [420, 230]]) {
+      this.R(x, y - 3, 3, 2, '#b66cff'); this.R(x, y - 1, 3, 1, '#e8e0ff');
+    }
+    this.glow(203, 232, 12, '182,108,255', 0.15);
+    c.save(); c.fillStyle = 'rgba(60,110,160,0.25)'; c.beginPath(); c.ellipse(320, 182, 14, 4, 0, 0, Math.PI * 2); c.fill(); c.restore();
+  }
+
   // в центре — рисуем весь мир в буфер: стены, пол, мебель, жители, герой
   private drawWorld() {
     const c = this.ctx;
@@ -454,6 +512,8 @@ export class LobbyScene {
     this.plant(18, 196);
     this.plant(494, 196);
 
+    this.drawDecor();
+
     // кристаллы: пульсируют и светятся
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
     this.glow(481, 160, 22, '94,242,255', 0.2 + 0.12 * pulse);
@@ -482,7 +542,7 @@ export class LobbyScene {
     c.fillStyle = 'rgba(40,10,70,0.85)';
     c.beginPath(); c.ellipse(0, 0, 9, 4.5, 0, 0, Math.PI * 2); c.fill();
     c.restore();
-    c.font = '8px "Press Start 2P", monospace'; c.textAlign = 'center';
+    c.font = '6px "Press Start 2P", monospace'; c.textAlign = 'center';
     c.fillStyle = '#000'; c.fillText('ПОРТАЛ', PORTAL.x + 1, 62); c.fillStyle = '#e0c0ff'; c.fillText('ПОРТАЛ', PORTAL.x, 61);
 
     // торговка за прилавком: рисуем до прилавка, прилавок перекрывает ноги; покачивается и подпрыгивает
@@ -505,7 +565,7 @@ export class LobbyScene {
     }
     this.R(36, 66, 122, 1, '#2a1518'); this.R(36, 80, 122, 1, '#2a1518');
     this.R(36, 96, 4, 22, '#6b4a2a'); this.R(154, 96, 4, 22, '#6b4a2a');
-    this.R(60, 58, 72, 9, '#14172a'); c.font = '7px "Press Start 2P", monospace'; c.fillStyle = '#ffc83d'; c.textAlign = 'center';
+    this.R(60, 58, 72, 9, '#14172a'); c.font = '5px "Press Start 2P", monospace'; c.fillStyle = '#ffc83d'; c.textAlign = 'center';
     c.fillText('ЛАВКА', 96, 65);
 
     // доска квестов со свитками
@@ -562,6 +622,7 @@ export class LobbyScene {
     const holes: [number, number, number][] = [
       ...TORCHES.map((x): [number, number, number] => [x, 22, 56]),
       [PORTAL.x, PORTAL.y, 62],
+      [181, 80, 34], [365, 80, 34],
       [this.px, this.py - 6, 34],
       [96, 118, 36], [100, 176, 36], [421, 176, 30], [481, 160, 30], [18, 190, 24], [494, 190, 24],
     ];
@@ -592,13 +653,13 @@ export class LobbyScene {
       c.setLineDash([3, 3]); c.beginPath(); c.ellipse(s.x, s.y + 4, rx, rx * 0.4, 0, 0, Math.PI * 2); c.stroke(); c.restore();
 
       const yy = PROMPT_Y[s.id] + Math.round(Math.sin(this.time * 4) * 1);
-      c.font = '8px "Press Start 2P", monospace';
-      const w = c.measureText(s.prompt).width + 10;
+      c.font = '6px "Press Start 2P", monospace';
+      const w = c.measureText(s.prompt).width + 8;
       const bx = Math.round(s.x - w / 2);
-      this.R(bx, yy, w, 13, '#14172a');
-      this.R(bx, yy, w, 1, '#ffc83d'); this.R(bx, yy + 12, w, 1, '#ffc83d');
+      this.R(bx, yy, w, 10, '#14172a');
+      this.R(bx, yy, w, 1, '#ffc83d'); this.R(bx, yy + 9, w, 1, '#ffc83d');
       c.fillStyle = '#fff7c2'; c.textAlign = 'left';
-      c.fillText(s.prompt, bx + 5, yy + 9);
+      c.fillText(s.prompt, bx + 4, yy + 7);
     }
   }
 
