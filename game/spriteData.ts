@@ -333,6 +333,10 @@ export const WEAPON_SPRITES: Record<string, SpriteSrc> = {
     '..............llll.', '.............lhhhhl', 'wwwwwwwwwwwwwlhhhll', 'WWWWWWWWWWWWWlhhhll', '.............lhhhhl',
     '..............llll.',
   ]),
+  scythe: wsrc([
+    '....................lllll.', 'wwwwwwwwwwwwwwwwwwllhhhhhl', 'WWWWWWWWWWWWWWWWWWlhhhhhhl', 'wwwwwwwwwwwwwwwwwwllhhhhhl',
+    '....................lllll.',
+  ]),
   hammer: wsrc([
     '..................mmmm', 'wwwwwwwwwwwwwwwmllllm', 'WWWWWWWWWWWWWWWmllllm', 'wwwwwwwwwwwwwwwmllllm',
     '..................mmmm',

@@ -62,6 +62,139 @@ function noise(dur: number, vol: number, f0: number, f1: number, type: BiquadFil
   s.stop(t + dur + 0.02);
 }
 
+// ------------------------------------------------------------------ generative music
+export type MusicMode = 'off' | 'explore' | 'combat' | 'boss';
+let musicMode: MusicMode = 'off';
+let musicBus: GainNode | null = null;
+let droneNodes: { osc: OscillatorNode[]; gain: GainNode } | null = null;
+let nextStep = 0;
+let stepIdx = 0;
+let notePos = 3;
+// D minor pentatonic-ish scale (Hz)
+const SCALE = [146.83, 174.61, 196.0, 220.0, 261.63, 293.66, 349.23, 440.0];
+
+function ensureMusicBus() {
+  if (!ac || !master) return null;
+  if (!musicBus) {
+    musicBus = ac.createGain();
+    musicBus.gain.value = 0.5;
+    musicBus.connect(master);
+  }
+  return musicBus;
+}
+
+function startDrone(mode: MusicMode) {
+  const bus = ensureMusicBus();
+  if (!ac || !bus) return;
+  stopDrone(true);
+  const g = ac.createGain();
+  g.gain.value = 0;
+  const f = ac.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = mode === 'boss' ? 500 : 320;
+  const osc = [73.42, 110.0, 146.83].map((fr, i) => {
+    const o = ac!.createOscillator();
+    o.type = i === 2 ? 'triangle' : 'sawtooth';
+    o.frequency.value = fr;
+    o.detune.value = (i - 1) * 4;
+    o.connect(f);
+    o.start();
+    return o;
+  });
+  f.connect(g);
+  g.connect(bus);
+  g.gain.setTargetAtTime(mode === 'explore' ? 0.045 : 0.06, ac.currentTime, 0.8);
+  droneNodes = { osc, gain: g };
+}
+
+function stopDrone(instant = false) {
+  if (!droneNodes || !ac) return;
+  const d = droneNodes;
+  droneNodes = null;
+  d.gain.gain.setTargetAtTime(0, ac.currentTime, instant ? 0.05 : 0.4);
+  const t = ac.currentTime + (instant ? 0.3 : 1.2);
+  for (const o of d.osc) { try { o.stop(t); } catch { /* already stopped */ } }
+}
+
+export function setMusic(mode: MusicMode) {
+  if (!ac || !master) { musicMode = 'off'; return; }
+  if (mode === musicMode) return;
+  musicMode = mode;
+  if (mode === 'off') { stopDrone(); return; }
+  startDrone(mode);
+  nextStep = ac.currentTime + 0.15;
+}
+
+function pluck(freq: number, t: number, vol: number, dur: number) {
+  if (!ac || !musicBus) return;
+  const o = ac.createOscillator();
+  o.type = 'triangle';
+  o.frequency.value = freq;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g);
+  g.connect(musicBus);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+function bassNote(t: number, vol: number) {
+  if (!ac || !musicBus) return;
+  const o = ac.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(73.42, t);
+  o.frequency.exponentialRampToValueAtTime(55, t + 0.22);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+  o.connect(g);
+  g.connect(musicBus);
+  o.start(t);
+  o.stop(t + 0.3);
+}
+
+function scheduleStep(t: number) {
+  if (!ac || !musicBus) return;
+  const density = musicMode === 'explore' ? 0.32 : musicMode === 'combat' ? 0.58 : 0.85;
+  if (Math.random() < density) {
+    const jump = [-2, -1, -1, 0, 0, 1, 1, 2][Math.floor(Math.random() * 8)];
+    notePos = Math.max(0, Math.min(SCALE.length - 1, notePos + jump));
+    const oct = musicMode === 'boss' && Math.random() < 0.25 ? 2 : 1;
+    pluck(SCALE[notePos] * oct, t, musicMode === 'explore' ? 0.1 : 0.13, musicMode === 'explore' ? 1.4 : 0.9);
+    if (musicMode !== 'explore' && Math.random() < 0.3) pluck(SCALE[notePos] * 1.5, t + 0.02, 0.05, 0.5);
+  }
+  if (musicMode !== 'explore' && stepIdx % 2 === 0) bassNote(t, musicMode === 'boss' ? 0.22 : 0.16);
+  if (musicMode === 'boss' && stepIdx % 2 === 1 && noiseBuf) {
+    const s = ac.createBufferSource();
+    s.buffer = noiseBuf;
+    const f = ac.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.value = 6000;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.05, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    s.connect(f);
+    f.connect(g);
+    g.connect(musicBus);
+    s.start(t);
+    s.stop(t + 0.08);
+  }
+}
+
+export function musicTick() {
+  if (!ac || !master || musicMode === 'off') return;
+  if (!ensureMusicBus()) return;
+  if (nextStep < ac.currentTime) nextStep = ac.currentTime + 0.05;
+  const interval = musicMode === 'explore' ? 0.55 : musicMode === 'combat' ? 0.38 : 0.3;
+  while (nextStep < ac.currentTime + 0.35) {
+    scheduleStep(nextStep);
+    nextStep += interval;
+    stepIdx++;
+  }
+}
+
 export function sfx(name: string, vol = 1) {
   if (!ac || muted) return;
   const now = ac.currentTime;

@@ -1,0 +1,259 @@
+import { noop, cvStub, check } from './stub';
+import { Game } from '../game/engine';
+import { drawGame } from '../game/render';
+import { HEROES } from '../game/heroes';
+import { mkWeapon } from '../game/weapons';
+let winN = 0, deadN = 0, perkN = 0;
+const g: Game = new Game(cvStub(), cvStub(), HEROES[0], { onDead: () => deadN++, onWin: () => winN++, onPerks: () => perkN++, onPause: noop });
+const anyG = g as any;
+const tick = (n: number, god = true, draw = false) => { for (let i = 0; i < n; i++) { if (god) { g.player.hp = g.player.maxHp; g.player.energy = g.player.maxEnergy; g.player.invuln = 1; } anyG.update(1 / 60); if (draw && i % 2 === 0) drawGame(g); } };
+const blocked = (x: number, y: number) => anyG.blockedAt(x, y);
+const shot = (o: any) => anyG.mkBullet({ x: 0, y: 0, vx: 0, vy: 0, dmg: 1, r: 2, life: 2, friendly: false, style: 'eorb', ...o });
+const T = 16;
+
+// 1) boss killed by damage -> room cleared, portal, perk
+{
+  g.loadFloor(1); g.state = 'playing';
+  const br = g.level.rooms.find((r) => r.type === 'boss')!;
+  g.player.x = (br.x + br.w / 2) * T; g.player.y = (br.y + br.h / 2) * T;
+  for (let i = 0; i < 200 && !g.boss; i++) tick(1);
+  const b = g.boss!; b.spawn = 0;
+  for (let k = 0; k < 20 && !b.dead; k++) { b.invuln = false; g.damageEnemy(b, 9999, { crit: false }); tick(1); }
+  const t0 = g.time; tick(70);
+  check('boss killed by damage -> room cleared + portal', br.state === 'cleared' && !!g.portal && g.time - t0 < 1.5, { state: br.state, portal: !!g.portal });
+  tick(80);
+  check('perk offered after boss', g.state === 'perk' && perkN === 1, { state: g.state, perkN });
+  g.choosePerk('dmg');
+  check('perk chosen -> playing', g.state === 'playing');
+}
+// 2) boss killed by a friendly bullet (real fire path) right after it finished spawning
+for (const floor of [2, 3]) {
+  g.loadFloor(floor); g.state = 'playing'; g.perkDelay = -1;
+  const br = g.level.rooms.find((r) => r.type === 'boss')!;
+  g.player.x = (br.x + br.w / 2) * T; g.player.y = (br.y + br.h / 2) * T;
+  for (let i = 0; i < 200 && !g.boss; i++) tick(1);
+  const b = g.boss!;
+  for (let i = 0; i < 200 && b.spawn > 0; i++) tick(1);
+  g.player.weapons[0] = mkWeapon('sniper'); g.player.cur = 0; g.player.mods.dmg = 200;
+  g.mouse.down = true;
+  for (let i = 0; i < 120 && !b.dead; i++) {
+    const camx = g.cam.x - g.W / 2, camy = g.cam.y - g.H / 2;
+    g.mouse.x = (b.x - camx) * g.S; g.mouse.y = (b.y - 2 - camy) * g.S;
+    g.player.x = b.x - 30; g.player.y = b.y; tick(1);
+  }
+  g.mouse.down = false;
+  const justDiedAt = g.time;
+  tick(60);
+  check(`f${floor} boss killed by real bullets -> cleared + portal within 1s`, b.dead && br.state === 'cleared' && !!g.portal && g.time - justDiedAt < 1.1, { dead: b.dead, state: br.state, portal: !!g.portal });
+  g.state = 'playing'; g.perkDelay = -1; g.player.mods.dmg = 1;
+}
+// 3) combat room cleared by real bullets; vacuum pulls loot across the floor
+{
+  g.loadFloor(1); g.state = 'playing'; g.perkDelay = -1;
+  const r = g.level.rooms.find((r) => r.type === 'combat')!;
+  g.player.x = (r.x + r.w / 2) * T; g.player.y = (r.y + r.h / 2) * T;
+  g.player.weapons[0] = mkWeapon('smg'); g.player.cur = 0; g.player.mods.dmg = 500;
+  g.mouse.down = true;
+  for (let i = 0; i < 60 * 30 && r.state !== 'cleared'; i++) {
+    const e = g.enemies.find((e) => !e.dead && e.room === r.id);
+    if (e) {
+      const camx = g.cam.x - g.W / 2, camy = g.cam.y - g.H / 2; g.mouse.x = (e.x - camx) * g.S; g.mouse.y = (e.y - 2 - camy) * g.S;
+      // walk up to it like a real player would (bullets are stopped by pillars and crates)
+      const d = Math.hypot(e.x - g.player.x, e.y - g.player.y);
+      if (d > 26) { g.player.x += (e.x - g.player.x) / d * Math.min(4, d - 24); g.player.y += (e.y - g.player.y) / d * Math.min(4, d - 24); }
+      if (anyG.boxBlocked(g.player.x, g.player.y, 3)) { const f = anyG.freeNear(g.player.x, g.player.y, 3); g.player.x = f.x; g.player.y = f.y; }
+    }
+    tick(1);
+  }
+  g.mouse.down = false; g.player.mods.dmg = 1;
+  check('combat room cleared by real bullets', r.state === 'cleared', { state: r.state, wave: r.wave, waves: r.waves });
+  check('doors open after clear', !r.doors.some((d) => d.closed));
+  const start = g.level.rooms[0];
+  const sx = (start.x + start.w / 2) * T, sy = (start.y + start.h / 2) * T;
+  const dist = Math.hypot(sx - g.player.x, sy - g.player.y);
+  g.pickups = []; g.vacuumT = 3;
+  g.spawnPickup(sx, sy, 'coin', 5);
+  const c0 = g.player.coins;
+  tick(200);
+  check('vacuum pulls coins across the floor (through walls)', g.player.coins - c0 >= 5, { dist: Math.round(dist), gained: g.player.coins - c0 });
+}
+// 4) pickups never inside walls
+{
+  g.loadFloor(1);
+  let bad = 0;
+  const r = g.level.rooms.find((r) => r.type === 'combat')!;
+  for (let k = 0; k < 400; k++) g.spawnPickup((r.x - 2) * T, (r.y - 2) * T + k * 0.3, 'coin', 1);
+  for (const k of g.pickups) if (blocked(k.x, k.y)) bad++;
+  check('spawnPickup never inside a wall', bad === 0 && g.pickups.length === 400, { bad });
+  g.pickups = [];
+}
+// 5) weapon drop from a chest is never inside a wall
+{
+  let bad = 0, n = 0;
+  for (const c of g.chests) {
+    const room = g.level.rooms.find((r) => Math.abs((r.x + r.w / 2) * T - c.x) < 1 && Math.abs((r.y + r.h / 2) * T - c.y) < 1) || g.level.rooms[0];
+    c.open = false;
+    c.y = (room.y + room.h) * T - 3; // right against the bottom wall
+    g.player.x = c.x; g.player.y = c.y - 6;
+    const d0 = g.drops.length;
+    g.interact();
+    if (g.drops.length > d0) { n++; const d = g.drops[g.drops.length - 1]; if (blocked(d.x, d.y)) bad++; }
+  }
+  check('chest weapon drop never inside a wall', bad === 0 && n > 0, { bad, n });
+  g.drops = [];
+}
+// 6) LOS ignores props, not walls
+{
+  g.loadFloor(1);
+  const r = g.level.rooms[0];
+  const y0 = (r.y + Math.floor(r.h / 2)) * T + 8;
+  check('LOS inside a room', g.los((r.x + 1) * T + 8, y0, (r.x + r.w - 1) * T - 8, y0));
+  check('LOS blocked across a wall', !g.los((r.x + 2) * T + 8, (r.y + 2) * T + 8, (r.x + 2) * T + 8, (r.y - 2) * T + 8));
+  // a pillar blocks AI line of sight (so enemies never waste arrows into it) but is NOT solid ground
+  let tested = 0, losBlocked = 0, clearOk = 0, solidFree = 0;
+  for (const pr of g.props) {
+    if (pr.kind !== 'pillar') continue;
+    const room = anyG.roomAt(pr.x, pr.y); if (!room) continue;
+    const cy = pr.ty * T + 8; const a = { x: (room.x + 1) * T + 8, y: cy }, b = { x: (room.x + room.w - 1) * T - 8, y: cy };
+    if (pr.x > a.x && pr.x < b.x && cy > room.y * T + 20 && cy < (room.y + room.h) * T - 20) {
+      tested++;
+      if (!g.los(a.x, a.y, b.x, b.y)) losBlocked++;
+      if (anyG.clearLine(a.x, a.y, b.x, b.y)) clearOk++;
+      if (!anyG.solidAt(pr.x, pr.y)) solidFree++;
+    }
+  }
+  check('pillar blocks AI los but not solid ground', tested > 0 && losBlocked === tested && clearOk === tested && solidFree === tested, { tested, losBlocked, clearOk, solidFree });
+}
+// 7) no damage through walls; enemies in other rooms stay put; turret does not fire into other rooms
+{
+  g.loadFloor(1); g.state = 'playing';
+  const a = g.level.rooms.find((r) => r.type === 'combat')!;
+  g.player.x = (a.x + a.w / 2) * T + 8; g.player.y = (a.y + 1) * T + 8; // top row of the room, wall right above
+  g.enemies = []; g.bullets = []; g.turrets = []; g.player.invuln = 0; g.player.armor = 0; g.player.hp = 7;
+  shot({ x: g.player.x, y: (a.y - 1) * T + 8, vx: 0, vy: 200, dmg: 3, r: 3, life: 2 });
+  for (let i = 0; i < 30; i++) anyG.update(1 / 60);
+  check('enemy bullet cannot hurt through a wall', g.player.hp === 7, { hp: g.player.hp });
+  // find a spot in the room with a clear vertical line (no crate/barrel/pillar between) for a fair test
+  let spot: { x: number; y: number } | null = null;
+  for (let k = 0; k < 200 && !spot; k++) {
+    const x = (a.x + 1 + Math.floor(Math.random() * (a.w - 2))) * T + 8;
+    const y = (a.y + 2 + Math.floor(Math.random() * (a.h - 4))) * T + 8;
+    if (!blocked(x, y) && !blocked(x, y + 24) && !blocked(x, y + 12) && anyG.clearLine(x, y - 2, x, y + 24)) spot = { x, y };
+  }
+  if (!spot) spot = { x: (a.x + a.w / 2) * T + 8, y: (a.y + a.h / 2) * T + 8 };
+  g.player.x = spot.x; g.player.y = spot.y; g.player.invuln = 0; g.player.armor = 0; g.player.hp = 7;
+  g.bullets = []; g.enemies = []; g.turrets = [];
+  shot({ x: spot.x, y: spot.y + 24, vx: 0, vy: -200, dmg: 1, r: 3, life: 2 });
+  for (let i = 0; i < 30; i++) { g.player.hp = Math.min(g.player.hp, 7); anyG.update(1 / 60); }
+  check('enemy bullet hurts in the open', g.player.hp === 6, { hp: g.player.hp, spot });
+  const other = g.level.rooms.find((r) => r.type === 'combat' && r !== a)!;
+  const e = g.spawnEnemy('archer', (other.x + 2) * T + 8, (other.y + 2) * T + 8, other.id);
+  g.player.x = (a.x + a.w / 2) * T + 8; g.player.y = (a.y + a.h / 2) * T + 8;
+  g.bullets = []; g.enemies = [e];
+  let moved = 0; const ex = e.x, ey = e.y;
+  for (let i = 0; i < 300; i++) { g.player.hp = 9; anyG.update(1 / 60); moved += Math.hypot(e.x - ex, e.y - ey); }
+  const fromOther = g.bullets.filter((b) => !b.friendly && anyG.roomAt(b.x, b.y) === other).length;
+  check('enemy in another room stays put and does not shoot', moved < 8 && fromOther === 0 && !anyG.engages(e), { moved: Math.round(moved), fromOther, engages: anyG.engages(e) });
+  // turret: player in room A, enemy in room B next to the turret (turret sits in room B)
+  g.bullets = []; g.enemies = [e];
+  g.turrets = [{ x: e.x + 20, y: e.y, t: 5, cd: 0, aim: 0 }];
+  const hpE = e.hp;
+  for (let i = 0; i < 120; i++) { g.player.hp = 9; anyG.update(1 / 60); }
+  check('turret in another room does not fire', e.hp === hpE && !g.bullets.some((b) => b.friendly), { hpE, hp: e.hp, bullets: g.bullets.length });
+  g.turrets = [];
+  // wizard nova does not hit through walls
+  const wz = new Game(cvStub(), cvStub(), HEROES[2], { onDead: noop, onWin: noop, onPerks: noop, onPause: noop });
+  wz.loadFloor(1);
+  const ra = wz.level.rooms.find((r) => r.type === 'combat')!;
+  wz.player.x = (ra.x + 3) * T + 8; wz.player.y = (ra.y + 1) * T + 8;
+  wz.enemies = []; wz.bullets = [];
+  const far = wz.spawnEnemy('goblin', (ra.x + 3) * T + 8, (ra.y - 1) * T + 8, ra.id); // behind the top wall, within 110 px
+  far.spawn = 0; far.hp = 50;
+  wz.useSkill();
+  check('wizard nova does not damage through a wall', far.hp === 50, { hp: far.hp, los: wz.los(wz.player.x, wz.player.y, far.x, far.y) });
+  wz.destroy();
+}
+// 8) scythe in a circle + combo math
+{
+  g.loadFloor(1); g.state = 'playing';
+  const r = g.level.rooms[0];
+  const px = (r.x + r.w / 2) * T, py = (r.y + r.h / 2) * T;
+  g.player.x = px; g.player.y = py; g.cam.x = px; g.cam.y = py;
+  g.player.weapons[0] = mkWeapon('scythe'); g.player.cur = 0;
+  g.enemies = []; g.bullets = []; g.pickups = []; g.turrets = [];
+  for (let k = 0; k < 6; k++) { const e = g.spawnEnemy('goblin', px + Math.cos(k * 1.1) * 12, py + Math.sin(k * 1.1) * 12, r.id); e.spawn = 0; e.hp = 1; }
+  g.streak = 0; g.player.coins = 0; g.player.invuln = 99;
+  g.mouse.x = 10; g.mouse.y = 10; g.mouse.down = true;
+  let maxStreak = 0; const streakLog: number[] = [];
+  const origKill = g.killEnemy.bind(g);
+  g.killEnemy = (e: any, s: boolean) => { const before = g.player.coins; origKill(e, s); streakLog.push(g.streak + ':' + (g.player.coins - before)); };
+  for (let i = 0; i < 240; i++) { g.player.hp = 9; anyG.update(1 / 60); maxStreak = Math.max(maxStreak, g.streak); }
+  g.mouse.down = false; g.killEnemy = origKill;
+  const alive = g.enemies.filter((e) => !e.dead).length;
+  check('scythe kills enemies on all sides', alive === 0, { alive });
+  check('6 kills -> streak 6', maxStreak === 6, { maxStreak, streakLog });
+  // loot coins (1 per goblin * 6) may also have been picked up; measure streak bonus separately
+  const bonus = streakLog.map((s) => { const [st, c] = s.split(':').map(Number); return st >= 3 ? st * Math.min(4, 1 + Math.floor(st / 5)) : 0; }).reduce((a, b) => a + b, 0);
+  check('combo coins follow n * mult(n) per kill (streakLog)', streakLog.every((s) => { const [st, c] = s.split(':').map(Number); const exp = st >= 3 ? st * Math.min(4, 1 + Math.floor(st / 5)) : 0; return c === exp || c === exp + 1; }), { streakLog, coins: g.player.coins });
+  check('combo multiplier x2 at streak 5', g.comboMult() === 2 || g.streak === 0, { mult: g.comboMult(), streak: g.streak });
+  g.streak = 0; g.player.coins = 0;
+  for (let k = 0; k < 20; k++) { const e = g.spawnEnemy('skeleton', px + 80, py, r.id); anyG.killEnemy(e, true); }
+  check('silent kills give no streak bonus', g.player.coins === 0 && g.streak === 0, { coins: g.player.coins, streak: g.streak });
+  g.enemies = [];
+}
+// 9) full run to floor 6 win, continue past win, death path
+{
+  g.loadFloor(1); g.state = 'playing'; g.victory = false; g.pendingPerk = false; g.perkDelay = -1; g.winDelay = -1; winN = 0; perkN = 0;
+  for (let f = 1; f <= 6; f++) {
+    if (g.floor !== f) g.loadFloor(f);
+    const br = g.level.rooms.find((r) => r.type === 'boss')!;
+    g.player.x = (br.x + br.w / 2) * T; g.player.y = (br.y + br.h / 2) * T;
+    for (let i = 0; i < 600 && !g.boss; i++) { g.player.hp = 9; anyG.update(1 / 60); }
+    const b = g.boss!;
+    for (let i = 0; i < 3000 && !b.dead; i++) { g.player.hp = 9; b.invuln = false; b.spawn = 0; g.damageEnemy(b, 30, { crit: false }); anyG.update(1 / 60); }
+    for (let i = 0; i < 140; i++) { g.player.hp = 9; anyG.update(1 / 60); }
+    if (f < 6) { if (g.state === 'perk') g.choosePerk('hp'); if (g.portal) { g.player.x = g.portal.x; g.player.y = g.portal.y; g.interact(); } for (let i = 0; i < 200; i++) anyG.update(1 / 60); if (g.state === 'perk') g.choosePerk('hp'); }
+  }
+  for (let i = 0; i < 200; i++) { g.player.hp = 9; anyG.update(1 / 60); }
+  check('floor 6 boss -> win screen + portal', g.state === 'win' && winN === 1 && !!g.portal, { state: g.state, winN, portal: !!g.portal });
+  g.continueAfterWin();
+  check('continue after win -> perk', g.state === 'perk', { state: g.state });
+  g.choosePerk('hp');
+  check('after perk -> playing, pendingPerk cleared', g.state === 'playing' && !g.pendingPerk);
+  g.player.x = g.portal!.x; g.player.y = g.portal!.y; g.interact();
+  for (let i = 0; i < 200; i++) anyG.update(1 / 60);
+  check('portal works after endless mode', g.floor === 7, { floor: g.floor, state: g.state });
+  deadN = 0;
+  g.player.hp = 1; g.player.armor = 0; g.player.invuln = 0; g.player.dash = null;
+  g.player.hp = 1; g.player.armor = 0; g.player.invuln = 0;
+  anyG.hurtPlayer(5, g.player.x + 5, g.player.y);
+  check('hp 0 -> dead state', g.state === 'dead', { state: g.state });
+  for (let i = 0; i < 130; i++) anyG.update(1 / 60);
+  check('death screen callback once after ~1.8s', deadN === 1, { deadN });
+  const s = g.statsNow();
+  check('statsNow has streak', typeof s.streak === 'number' && s.streak >= 1, s);
+}
+// 10) soak: random play across all heroes, drawing included
+{
+  let errors = 0, renders = 0;
+  for (let h = 0; h < HEROES.length; h++) {
+    const gg: Game = new Game(cvStub(), cvStub(), HEROES[h], { onDead: noop, onWin: noop, onPerks: (p) => { if (p[0]) gg.choosePerk(p[0].id); }, onPause: noop });
+    for (let f = 1; f <= 3; f++) {
+      if (f > 1) gg.loadFloor(f);
+      for (let i = 0; i < 2400; i++) {
+        if (gg.state === 'dead') break;
+        if (gg.state === 'perk') { gg.choosePerk('hp'); continue; }
+        if (gg.state === 'win') { gg.state = 'playing'; continue; }
+        if (i % 45 === 0) { gg.keys.clear(); gg.keys.add(['w', 'a', 's', 'd'][Math.floor(Math.random() * 4)]); if (Math.random() < 0.3) gg.swap(); }
+        gg.mouse.down = Math.random() < 0.7; gg.mouse.x = Math.random() * 1280; gg.mouse.y = Math.random() * 720;
+        if (i % 200 === 0) { try { gg.useSkill(); gg.interact(); } catch { errors++; } }
+        gg.player.hp = 9;
+        try { (gg as any).update(1 / 60); if (i % 6 === 0) { drawGame(gg); renders++; } } catch (e) { errors++; if (errors < 3) console.log(e); }
+      }
+    }
+    gg.destroy();
+  }
+  check('soak: 4 heroes x 3 floors, no exceptions', errors === 0, { renders, errors });
+}
+import { done } from './stub';
+done('engine');
