@@ -2,7 +2,8 @@ import { generateLevel, type Level, type Room } from './level';
 import { renderMap, initSprites, paintDecal, THEMES, T } from './sprites';
 import { ENEMIES, SPAWNABLE } from './enemies';
 import { WEAPON_BY_ID, mkWeapon, rollWeapon, type WeaponDef, type WeaponInst } from './weapons';
-import { HEROES, PERKS, type Perk } from './heroes';
+import { HEROES, PERKS, WEAPON_BUFFS, type Perk } from './heroes';
+import { COSMETIC_BY_ID } from './cosmetics';
 import { runAI } from './ai';
 import { drawGame } from './render';
 import { sfx, initAudio, setMusic, musicTick } from './audio';
@@ -65,13 +66,17 @@ export class Game {
   bestFloor = 0;
   cb: Callbacks;
   pendingPerk = false;
+  bossBuff = false; // после босса сначала предлагаем бафф оружия
+  offeredBuff = false; // текущий выбор — бафф, после него будет обычный выбор перков
   victory = false;
   private handlers: [EventTarget, string, EventListener, AddEventListenerOptions?][] = [];
 
   // компаньон похода (или null): его бонус применяется сразу при создании героя
   companion: string | null = null;
+  trailColor: string | null = null;
+  tracerId: string | null = null;
 
-  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null } = {}) {
+  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null; cosmetics?: { trail?: string | null; tracer?: string | null } } = {}) {
     this.cv = cv; this.ui = ui; this.cb = cb;
     this.ctx = cv.getContext('2d')!;
     this.uctx = ui.getContext('2d')!;
@@ -80,6 +85,11 @@ export class Game {
     this.player = this.createPlayer(hero);
     const comp = opts.companion ? COMPANION_BY_ID[opts.companion] : undefined;
     if (comp) { this.companion = comp.id; comp.apply(this.player); }
+    // косметика: цвет следа героя и id трассера для своих пуль
+    const tr = opts.cosmetics?.trail ? COSMETIC_BY_ID[opts.cosmetics.trail] : undefined;
+    this.trailColor = tr && tr.kind === 'trail' ? tr.color : null;
+    const tc = opts.cosmetics?.tracer ? COSMETIC_BY_ID[opts.cosmetics.tracer] : undefined;
+    this.tracerId = tc && tc.kind === 'tracer' ? tc.id : null;
     this.touch.on = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     this.resize();
     this.loadFloor(1);
@@ -95,7 +105,7 @@ export class Game {
       walkPhase: 0, walkBlend: 0, idleT: 0, turnT: 0, stepParity: 0,
       bobY: 0, scaleX: 1, scaleY: 1, animFrame: 0, squashT: 0, hurtT: 0, trail: [], deathT: 0,
       skillCd: 0, rageT: 0, dual: 0, buff: 0, dash: null, charge: 0, spin: 0, swing: null, kick: 0, coins: 0, queue: [],
-      mods: { dmg: 1, rate: 1, crit: 0, speed: 1, pierce: 0, vamp: 0, magnet: 1, armorRegen: 1 }, clickT: 0,
+      mods: { dmg: 1, rate: 1, crit: 0, speed: 1, pierce: 0, vamp: 0, magnet: 1, armorRegen: 1, bounce: 0, slow: 0, burn: 0, homing: 0, blast: 0, wdmg: 1 }, clickT: 0,
     };
   }
 
@@ -571,7 +581,7 @@ export class Game {
       this.parts.push({
         x: bx + rnd(-1, 1), y: p.y + 7 + rnd(-1, 1),
         vx: -side * 14 * (p.face < 0 ? -1 : 1) + rnd(-6, 6), vy: rnd(-12, -3),
-        life: rnd(0.22, 0.34), max: 0.34, color: '#b9b2a0', size: 1, grav: -18, fric: 4,
+        life: rnd(0.22, 0.34), max: 0.34, color: this.trailColor ?? '#b9b2a0', size: 1, grav: -18, fric: 4,
       });
     }
   }
@@ -651,7 +661,7 @@ export class Game {
       // след рывка: силуэты героя остаются позади и тают
       p.trail.push({ x: p.x, y: p.y, t: 0.26 });
       if (p.trail.length > 10) p.trail.shift();
-      if (Math.random() < 0.8) this.parts.push({ x: p.x, y: p.y + 2, vx: 0, vy: 0, life: 0.25, max: 0.25, color: '#7be6a0', size: 3, grav: 0, fric: 1 });
+      if (Math.random() < 0.8) this.parts.push({ x: p.x, y: p.y + 2, vx: 0, vy: 0, life: 0.25, max: 0.25, color: this.trailColor ?? '#7be6a0', size: 3, grav: 0, fric: 1 });
       if (p.dash.t <= 0) p.dash = null;
     } else {
       const ox = p.x; const oy = p.y;
@@ -757,9 +767,10 @@ export class Game {
   mkBullet(o: Partial<Bullet> & { x: number; y: number; vx: number; vy: number }): Bullet {
     const b: Bullet = {
       dmg: 1, r: 2, life: 1, maxLife: 1, friendly: true, style: 'bullet', pierce: 0, bounce: 0, blast: 0, burn: 0, slow: 0, homing: 0, knock: 20,
-      crit: false, hits: [], fuse: false, pull: 0, tick: 0, ang: 0, accel: 0, friction: 0, boom: null, wave: false, spawn: 0, ...o,
+      crit: false, hits: [], fuse: false, pull: 0, tick: 0, ang: 0, accel: 0, friction: 0, boom: null, wave: false, spawn: 0, tracer: null, tr: [], ...o,
     };
     b.maxLife = b.life;
+    if (b.friendly && this.tracerId) b.tracer = this.tracerId;
     b.ang = Math.atan2(b.vy, b.vx);
     this.bullets.push(b);
     return b;
@@ -790,6 +801,7 @@ export class Game {
           let speed = d.speed * (0.94 + Math.random() * 0.12);
           let dmg = d.dmg * dmgMul;
           let pierce = d.pierce + p.mods.pierce;
+          dmg *= p.mods.wdmg;
           if (d.charge > 0) {
             dmg *= 0.35 + 0.65 * frac; speed *= 0.55 + 0.45 * frac;
             if (frac > 0.95) { pierce += 1; }
@@ -798,7 +810,8 @@ export class Game {
           if (crit) dmg *= 2;
           const b = this.mkBullet({
             x: m.x, y: m.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, dmg, r: d.r, life: d.life, style: d.style, pierce,
-            bounce: d.bounce, blast: d.blast, burn: d.burn, slow: d.slow, homing: d.homing, knock: d.knock, crit, fuse: d.fuse, pull: d.pull,
+            bounce: d.bounce + p.mods.bounce, blast: d.blast + p.mods.blast, burn: d.burn + p.mods.burn, slow: Math.max(d.slow, p.mods.slow),
+            homing: d.homing + p.mods.homing, knock: d.knock, crit, fuse: d.fuse, pull: d.pull,
           });
           if (d.style === 'rocket') b.accel = 1.2;
           if (d.style === 'grenade') b.friction = 1.5;
@@ -1306,6 +1319,7 @@ export class Game {
       this.chests.push({ x: cx + 36, y: cy + 10, tier: 2, open: false, t: 0 });
       this.spawnPickup(cx, cy + 20, 'heart', 2);
       this.boss = null;
+      this.bossBuff = true;
       this.shake(6);
       this.banner = { text: 'ПОБЕДА!', sub: 'Выберите награду', t: 2.5 };
       sfx('win');
@@ -1340,16 +1354,21 @@ export class Game {
 
   offerPerks() {
     if (this.state === 'dead') return;
-    const opts = [...PERKS].sort(() => Math.random() - 0.5).slice(0, 3);
+    this.offeredBuff = this.bossBuff;
+    const pool = this.bossBuff ? WEAPON_BUFFS : PERKS;
+    this.bossBuff = false;
+    const opts = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
     this.state = 'perk';
     this.mouse.down = false;
     this.cb.onPerks(opts);
   }
   choosePerk(id: string) {
-    const pk = PERKS.find((x) => x.id === id);
+    const pk = [...PERKS, ...WEAPON_BUFFS].find((x) => x.id === id);
     if (pk) { pk.apply(this.player); this.text(this.player.x, this.player.y - 18, pk.name, '#ffe36b'); sfx('pick'); }
     this.pendingPerk = false;
     this.state = 'playing';
+    // после баффа оружия сразу показываем обычный выбор перков
+    if (this.offeredBuff) { this.offeredBuff = false; this.perkDelay = 0.4; }
   }
   continueAfterWin() {
     this.state = 'playing';
@@ -1714,6 +1733,7 @@ export class Game {
     const lv = this.level;
     for (const b of this.bullets) {
       b.life -= dt; b.spawn += dt;
+      if (b.tracer) { b.tr.push({ x: b.x, y: b.y }); if (b.tr.length > 8) b.tr.shift(); }
       if (b.accel) { const s = 1 + b.accel * dt; b.vx *= s; b.vy *= s; }
       if (b.friction) { const s = Math.max(0, 1 - b.friction * dt); b.vx *= s; b.vy *= s; if (b.fuse && Math.hypot(b.vx, b.vy) < 12) { b.vx = 0; b.vy = 0; } }
       if (b.homing && b.friendly) {

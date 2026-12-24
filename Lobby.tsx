@@ -6,7 +6,7 @@ import { LobbyScene, LOBBY_LABELS, type Spot } from './game/lobby';
 import { sfx } from './game/audio';
 import { COMPANIONS } from './game/companions';
 import {
-  NPCS, QUESTS, WEAPON_PRICES, buyHero, buyWeapon, buyCompanion, claimQuest, questDone, setLoadout, setCompanion,
+  NPCS, QUESTS, WEAPON_PRICES, buyHero, buyWeapon, buyCompanion, buyCosmetic, toggleCosmetic, addSparksTest, cosmeticList, claimQuest, questDone, setLoadout, setCompanion,
   type Meta, type Result, type Totals,
 } from './game/meta';
 import { Overlay, Sprite, Stat } from './ui';
@@ -173,13 +173,14 @@ function QuestCard({ q, t, claimed, onClaim }: { q: { id: string; title: string;
 
 // ------------------------------------------------------------------ магазин Торговки: монеты и кристаллы
 function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
-  const [tab, setTab] = useState<'goods' | 'companions'>('goods');
+  const [tab, setTab] = useState<'goods' | 'companions' | 'cosmetics'>('goods');
   return (
     <div>
       <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{NPCS[1].greet}</p>
       <div className="mb-5 flex justify-center gap-2">
         <button onClick={() => setTab('goods')} className={`border-2 px-3 py-2 text-[9px] ${tab === 'goods' ? 'border-yellow-300 bg-[#2a2f55] text-yellow-200' : 'border-slate-600 text-slate-400'}`}>Бойцы и оружие · 🪙</button>
         <button onClick={() => setTab('companions')} className={`border-2 px-3 py-2 text-[9px] ${tab === 'companions' ? 'border-[#5ef2ff] bg-[#2a2f55] text-cyan-100' : 'border-slate-600 text-slate-400'}`}>Компаньоны · 💎</button>
+        <button onClick={() => setTab('cosmetics')} className={`border-2 px-3 py-2 text-[9px] ${tab === 'cosmetics' ? 'border-fuchsia-300 bg-[#2a2f55] text-fuchsia-100' : 'border-slate-600 text-slate-400'}`}>Косметика · 🔶</button>
       </div>
 
       {tab === 'goods' && (
@@ -222,6 +223,46 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
               );
             })}
           </div>
+        </>
+      )}
+
+      {tab === 'cosmetics' && (
+        <>
+          <p className="mb-3 text-center text-[9px] leading-5 text-fuchsia-100">Искры 🔶: {meta.sparks}. След героя и цвет пуль. Не влияет на бой.</p>
+          <div className="mb-5 text-center">
+            <button onClick={() => act(addSparksTest(meta, 300))}
+              className="border-2 border-dashed border-slate-500 px-3 py-2 text-[8px] text-slate-300 hover:brightness-110">Тест: +300 🔶 (для проверки)</button>
+          </div>
+          {(['trail', 'tracer'] as const).map((kind) => (
+            <div key={kind} className="mb-5">
+              <div className="mb-2 text-[10px] text-fuchsia-200">{kind === 'trail' ? 'След героя' : 'Трассер пуль'}</div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {cosmeticList(kind).map((c) => {
+                  const owned = meta.cosmetics.includes(c.id);
+                  const worn = kind === 'trail' ? meta.loadout.trail === c.id : meta.loadout.tracer === c.id;
+                  const swatch = c.color === 'rainbow' ? 'linear-gradient(90deg,#ff5a5a,#ffd23f,#7bff8a,#5ef2ff,#8a66d8,#ff5ac8)' : c.color;
+                  return (
+                    <div key={c.id} className="px-panel flex flex-col items-center p-3" style={{ borderColor: '#f0a6ff' }}>
+                      <div className="h-3 w-full" style={{ background: swatch }} />
+                      <div className="mt-3 text-center text-[9px] text-fuchsia-100">{c.name}</div>
+                      <div className="mt-2 min-h-[30px] text-center text-[7px] leading-3 text-slate-300">{c.desc}</div>
+                      {!owned ? (
+                        <button onClick={() => act(buyCosmetic(meta, c.id))}
+                          className={`mt-3 w-full border-2 px-2 py-1 text-[8px] ${meta.sparks >= c.price ? 'border-fuchsia-300 bg-[#4a1d5a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
+                          {c.price} 🔶
+                        </button>
+                      ) : (
+                        <button onClick={() => act(toggleCosmetic(meta, c.id))}
+                          className={`mt-3 w-full border-2 px-2 py-1 text-[8px] ${worn ? 'border-yellow-300 text-yellow-200' : 'border-slate-500 text-slate-200 hover:brightness-110'}`}>
+                          {worn ? 'надето · снять' : 'надеть'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </>
       )}
 

@@ -185,6 +185,8 @@ export function runAI(g: Game, e: Enemy, dt: number, spd: number) {
     }
     case 'slimeKing': bossSlime(g, e, dt, dist, sp); break;
     case 'lich': bossLich(g, e, dt, dist, sp); break;
+    case 'boneKing': bossBone(g, e, dt, dist, sp); break;
+    case 'ogreTyrant': bossCharge(g, e, dt, dist, sp); break;
   }
 }
 
@@ -251,6 +253,84 @@ function bossSlime(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
       break;
   }
   void dist; void dt;
+}
+
+// Костяной король: не телепортируется, а парит и бьёт костяными шипами из-под земли.
+// Сначала под игроком появляются три метки-круга, через ~1 с из каждой вырастает шип.
+function boneSpikeSpots(g: Game, e: Enemy, rage: boolean) {
+  // запоминаем точку, куда целится король, и рисуем три сжимающихся круга-предупреждения
+  e.tx = g.player.x; e.ty = g.player.y;
+  for (const [ox, oy] of BONE_SPOTS) {
+    g.fxs.push({ type: 'ring', x: e.tx + ox, y: e.ty + oy, r0: 16, r1: 3, t: 0, max: rage ? 0.7 : 0.95, color: '#f0ebdc' });
+  }
+}
+const BONE_SPOTS: [number, number][] = [[0, 0], [-22, 8], [22, -8]];
+
+function bossBone(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
+  const rage = e.hp < e.maxHp * 0.5;
+  e.z = 6 + Math.sin(e.t * 2) * 3;
+  switch (e.st) {
+    case 'idle':
+      e.alpha = 1; e.invuln = false;
+      // держится на расстоянии и медленно кружит
+      if (dist < 80) { e.mx = -Math.cos(e.aim) * sp; e.my = -Math.sin(e.aim) * sp; }
+      else if (dist > 130) { e.mx = Math.cos(e.aim) * sp; e.my = Math.sin(e.aim) * sp; }
+      else { e.mx = -Math.sin(e.aim) * sp * 0.6; e.my = Math.cos(e.aim) * sp * 0.6; }
+      if (e.stT <= 0) {
+        e.n = 0; e.st = 'mark'; e.stT = rage ? 0.7 : 0.95;
+        boneSpikeSpots(g, e, rage); sfx('spawn', 0.6);
+      }
+      break;
+    case 'mark':
+      e.mx = 0; e.my = 0; e.warn = 0.2;
+      if (e.stT <= 0) {
+        // шипы: у каждой метки — снаряд, который бьёт в этом месте
+        for (const [ox, oy] of BONE_SPOTS) {
+          g.mkBullet({ x: e.tx + ox, y: e.ty + oy, vx: 0, vy: 0, friendly: false, style: 'bone', dmg: 2, r: 9, life: 0.22, knock: 0 });
+          g.pfx(e.tx + ox, e.ty + oy, 8, '#f0ebdc', 70, 0.4, 1, -30);
+        }
+        g.shake(3); sfx('thump', 0.6);
+        e.n++;
+        if (e.n >= (rage ? 3 : 2)) { e.st = 'idle'; e.stT = 1.3; }
+        else { boneSpikeSpots(g, e, rage); e.stT = rage ? 0.7 : 0.95; }
+      }
+      break;
+  }
+}
+
+// Огр-тиран: замахивается, мчится по прямой. Врезавшись в стену, оглушён и уязвим.
+function bossCharge(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
+  switch (e.st) {
+    case 'idle':
+      e.alpha = 1; e.invuln = false;
+      chase(e, g, sp * 0.9);
+      if (e.cd <= 0 && dist < 240) { e.st = 'wind'; e.stT = 0.9; e.warn = 0.3; }
+      break;
+    case 'wind':
+      // замах: стоит и подрагивает, направление берётся в начале рывка
+      e.mx = 0; e.my = 0; e.warn = 0.25;
+      if (e.stT <= 0) {
+        e.st = 'charge'; e.stT = 0.8;
+        e.tx = Math.cos(e.aim); e.ty = Math.sin(e.aim);
+        g.shake(4); sfx('slam', 0.7);
+      }
+      break;
+    case 'charge': {
+      e.mx = e.tx * 430; e.my = e.ty * 430; e.warn = 0;
+      if (g.boxBlocked(e.x + e.tx * 14, e.y + e.ty * 14, 7)) {
+        // врезался в стену: удар по полу, веер осколков и оглушение
+        e.st = 'stun'; e.stT = 1.6; e.mx = 0; e.my = 0;
+        g.ring(e, 10, 90, 'eorb', Math.random() * TAU);
+        g.shake(8); sfx('explode', 0.6);
+        g.fxs.push({ type: 'ring', x: e.x, y: e.y, r0: 4, r1: 46, t: 0, max: 0.35, color: '#ffc83d' });
+      } else if (e.stT <= 0) { e.st = 'idle'; e.cd = 2.2; }
+      break;
+    }
+    case 'stun':
+      e.mx = 0; e.my = 0; e.warn = 0.4; e.invuln = false;
+      if (e.stT <= 0) { e.st = 'idle'; e.cd = 2.4; e.warn = 0; }
+      break;
+  }
 }
 
 function bossLich(g: Game, e: Enemy, dt: number, dist: number, sp: number) {

@@ -22,9 +22,30 @@ const T = 16;
   const t0 = g.time; tick(70);
   check('boss killed by damage -> room cleared + portal', br.state === 'cleared' && !!g.portal && g.time - t0 < 1.5, { state: br.state, portal: !!g.portal });
   tick(80);
-  check('perk offered after boss', g.state === 'perk' && perkN === 1, { state: g.state, perkN });
+  check('weapon buff offered first after boss', g.state === 'perk' && perkN === 1, { state: g.state, perkN });
+  const offered = g.offeredBuff;
+  check('offer is a weapon buff', offered === true);
+  g.choosePerk('ricochet');
+  check('buff chosen -> playing, bounce +2', g.state === 'playing' && g.player.mods.bounce === 2, { bounce: g.player.mods.bounce });
+  tick(30);
+  check('regular perks offered after the buff', g.state === 'perk' && perkN === 2, { state: g.state, perkN });
   g.choosePerk('dmg');
   check('perk chosen -> playing', g.state === 'playing');
+}
+// 1b) weapon buffs change fired bullets
+{
+  g.state = 'playing'; g.perkDelay = -1; g.bullets = [];
+  g.player.weapons[0] = mkWeapon('pistol'); g.player.cur = 0;
+  g.player.mods.bounce = 0; g.player.mods.blast = 0; g.player.mods.wdmg = 1;
+  anyG.fireWeapon(g.player.weapons[0], 1, true);
+  const plain = g.bullets.filter((b: any) => b.friendly).map((b: any) => ({ bounce: b.bounce, dmg: b.dmg }));
+  g.bullets = [];
+  g.player.mods.bounce = 2; g.player.mods.blast = 22; g.player.mods.wdmg = 1.25;
+  anyG.fireWeapon(g.player.weapons[0], 1, true);
+  const buffed = g.bullets.filter((b: any) => b.friendly);
+  check('buffed bullets bounce +2 and explode', buffed.length > 0 && buffed.every((b: any) => b.bounce === plain[0].bounce + 2 && b.blast === 22), { plain, buffed: buffed.map((b: any) => ({ bounce: b.bounce, blast: b.blast })) });
+  check('buffed bullets deal +25% damage', buffed.length > 0 && Math.abs(buffed[0].dmg / plain[0].dmg - 1.25) < 0.01, { plain: plain[0], buffed: buffed[0] && buffed[0].dmg });
+  g.player.mods.bounce = 0; g.player.mods.blast = 0; g.player.mods.wdmg = 1; g.bullets = [];
 }
 // 2) boss killed by a friendly bullet (real fire path) right after it finished spawning
 for (const floor of [2, 3]) {
@@ -203,6 +224,8 @@ for (const floor of [2, 3]) {
 }
 // 9) full run to floor 6 win, continue past win, death path
 {
+  // after a boss: weapon buff, then regular perks; pick until no choice window is left
+  const drain = () => { for (let i = 0; i < 4 && g.state === 'perk'; i++) { g.choosePerk('hp'); for (let j = 0; j < 60; j++) anyG.update(1 / 60); } };
   g.loadFloor(1); g.state = 'playing'; g.victory = false; g.pendingPerk = false; g.perkDelay = -1; g.winDelay = -1; winN = 0; perkN = 0;
   for (let f = 1; f <= 6; f++) {
     if (g.floor !== f) g.loadFloor(f);
@@ -212,13 +235,13 @@ for (const floor of [2, 3]) {
     const b = g.boss!;
     for (let i = 0; i < 3000 && !b.dead; i++) { g.player.hp = 9; b.invuln = false; b.spawn = 0; g.damageEnemy(b, 30, { crit: false }); anyG.update(1 / 60); }
     for (let i = 0; i < 140; i++) { g.player.hp = 9; anyG.update(1 / 60); }
-    if (f < 6) { if (g.state === 'perk') g.choosePerk('hp'); if (g.portal) { g.player.x = g.portal.x; g.player.y = g.portal.y; g.interact(); } for (let i = 0; i < 200; i++) anyG.update(1 / 60); if (g.state === 'perk') g.choosePerk('hp'); }
+    if (f < 6) { drain(); if (g.portal) { g.player.x = g.portal.x; g.player.y = g.portal.y; g.interact(); } for (let i = 0; i < 200; i++) anyG.update(1 / 60); drain(); }
   }
   for (let i = 0; i < 200; i++) { g.player.hp = 9; anyG.update(1 / 60); }
   check('floor 6 boss -> win screen + portal', g.state === 'win' && winN === 1 && !!g.portal, { state: g.state, winN, portal: !!g.portal });
   g.continueAfterWin();
   check('continue after win -> perk', g.state === 'perk', { state: g.state });
-  g.choosePerk('hp');
+  drain();
   check('after perk -> playing, pendingPerk cleared', g.state === 'playing' && !g.pendingPerk);
   g.player.x = g.portal!.x; g.player.y = g.portal!.y; g.interact();
   for (let i = 0; i < 200; i++) anyG.update(1 / 60);

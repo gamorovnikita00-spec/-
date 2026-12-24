@@ -1,3 +1,4 @@
+import { COSMETIC_BY_ID } from './cosmetics';
 import type { Game } from './engine';
 import { SPR, T, THEMES, tinted, type Spr } from './sprites';
 import { WEAPON_BY_ID, RARITY_COLORS } from './weapons';
@@ -90,6 +91,12 @@ function getDarkCv(w: number, h: number) {
 const DARKNESS = [0.52, 0.46, 0.58];
 
 // ------------------------------------------------------------------ world
+function tracerColor(id: string, age: number, i: number): string {
+  // радужный: цвет меняется со временем полёта и вдоль хвоста
+  if (id === 'tracer-rainbow') return `hsl(${Math.floor((age * 720 + i * 40) % 360)} 100% 65%)`;
+  return COSMETIC_BY_ID[id]?.color ?? '#ffffff';
+}
+
 export function drawGame(g: Game) {
   const ctx = g.ctx;
   const W = g.W; const H = g.H;
@@ -200,6 +207,21 @@ export function drawGame(g: Game) {
     else if (b.style === 'rocket') glow(ctx, b.x, b.y, 12, '255,170,60', 0.6);
     else if (b.style === 'bullet' || b.style === 'heavy' || b.style === 'smg' || b.style === 'rifle') glow(ctx, b.x, b.y, 6, '255,220,120', 0.35);
   }
+
+  // трассеры: цветной хвост за своими пулями (косметика)
+  for (const b of g.bullets) {
+    if (!b.tracer || b.tr.length < 2 || !vis(b.x, b.y)) continue;
+    const age = b.maxLife - b.life;
+    for (let i = 1; i < b.tr.length; i++) {
+      const a = b.tr[i - 1]; const c = b.tr[i];
+      const k = i / b.tr.length;
+      ctx.strokeStyle = tracerColor(b.tracer, age, i);
+      ctx.globalAlpha = 0.15 + 0.6 * k;
+      ctx.lineWidth = 1 + 2 * k;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
 
   ctx.restore();
 
