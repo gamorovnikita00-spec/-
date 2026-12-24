@@ -18,7 +18,7 @@ export const LOBBY_SOLIDS: Box[] = [
   { x: 40, y: 118, w: 112, h: 14 }, // прилавок торговки
   { x: 40, y: 150, w: 34, h: 22 },  // доска квестов
   { x: 92, y: 184, w: 16, h: 8 },   // ноги старейшины
-  { x: 410, y: 172, w: 22, h: 18 }, // сундук снаряжения
+  { x: 413, y: 178, w: 14, h: 8 },  // кузнец-оружейник (ноги в 420,184)
   { x: 472, y: 136, w: 18, h: 24 }, // кристаллы
   { x: 8, y: 196, w: 20, h: 18 },   // горшок с цветком
   { x: 484, y: 196, w: 20, h: 18 }, // второй горшок
@@ -35,7 +35,7 @@ export const LOBBY_SOLIDS: Box[] = [
   { x: 18, y: 150, w: 10, h: 10 },  // бочка у левой стены
   { x: 440, y: 212, w: 14, h: 14 }, // ящик у сундука
   // жители комнаты (ноги на точке)
-  { x: 323, y: 200, w: 14, h: 8 },  // кузнец у наковальни
+  { x: 353, y: 220, w: 14, h: 8 },  // бродяга у стены
   { x: 394, y: 94, w: 14, h: 8 },   // стражник у портала
   { x: 143, y: 164, w: 14, h: 8 },  // маг у стеллажа
 ];
@@ -46,7 +46,7 @@ export const LOBBY_SPAWN = { x: 256, y: 212 };
 
 // Жители комнаты: без подсказок, стоят на месте и дышат. Ноги в точке (x, y)
 export const LOBBY_NPCS: { key: string; x: number; y: number; flip: boolean; phase: number }[] = [
-  { key: 'n_smith', x: 330, y: 206, flip: true, phase: 0.5 },
+  { key: 'h_rogue', x: 360, y: 226, flip: true, phase: 0.5 },
   { key: 'h_knight', x: 402, y: 100, flip: false, phase: 1.2 },
   { key: 'h_wizard', x: 150, y: 170, flip: false, phase: 2.1 },
 ];
@@ -58,11 +58,11 @@ export const LOBBY_LABELS = [
   { text: 'ЛАВКА', x: 96, y: 61, color: '#ffc83d' },
 ];
 
-export interface Spot { id: 'merchant' | 'elder' | 'chest' | 'portal'; x: number; y: number; r: number; prompt: string }
+export interface Spot { id: 'merchant' | 'elder' | 'smith' | 'portal'; x: number; y: number; r: number; prompt: string }
 export const LOBBY_SPOTS: Spot[] = [
   { id: 'merchant', x: 96, y: 118, r: 30, prompt: 'E — торговля' },
   { id: 'elder', x: 100, y: 176, r: 30, prompt: 'E — квесты' },
-  { id: 'chest', x: 420, y: 170, r: 28, prompt: 'E — снаряжение' },
+  { id: 'smith', x: 420, y: 178, r: 30, prompt: 'E — снаряжение' },
   { id: 'portal', x: 452, y: 98, r: 34, prompt: 'E — в поход' },
 ];
 
@@ -99,7 +99,7 @@ const PORTAL = { x: 452, y: 98 };
 const CRYSTALS: [number, number, string][] = [[474, 170, '#5ef2ff'], [484, 166, '#ff6ad5'], [478, 152, '#ff6ad5'], [488, 176, '#5ef2ff']];
 const SPARK_COLORS = ['#ffe36b', '#ff6ad5', '#5ef2ff', '#b66cff', '#ffffff'];
 // высота подсказки над каждым объектом
-const PROMPT_Y: Record<Spot['id'], number> = { merchant: 136, elder: 150, chest: 150, portal: 112 };
+const PROMPT_Y: Record<Spot['id'], number> = { merchant: 136, elder: 150, smith: 150, portal: 112 };
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -131,7 +131,7 @@ export class LobbyScene {
   // походка: фаза шагов, сила покачивания, сжатие на шаге
   walkPhase = 0; walkBlend = 0; idleT = 0; stepParity = 0; squashT = 0;
   // подпрыгивание жителей при разговоре
-  hop: Record<Spot['id'], number> = { merchant: 0, elder: 0, chest: 0, portal: 0 };
+  hop: Record<Spot['id'], number> = { merchant: 0, elder: 0, smith: 0, portal: 0 };
   portalT = -1; // отсчёт перед входом в поход (-1 — не идёт)
   private parts: Part[] = [];
   private mouseW: { x: number; y: number } | null = null;
@@ -612,13 +612,13 @@ export class LobbyScene {
       this.sprite(n.key, n.x, n.y + bob, n.flip);
     }
 
-    // сундук снаряжения: мерцает и иногда блестит
-    this.R(410, 178, 22, 12, '#8a5a2b');
-    this.R(410, 172, 22, 7, '#b07a40');
-    this.R(410, 178, 22, 1, '#ffc83d'); this.R(420, 172, 2, 18, '#ffc83d');
-    this.R(419, 181, 4, 3, '#ffe36b');
-    this.glow(421, 180, 16, '255,200,90', 0.12 + 0.08 * Math.sin(t * 3));
-    if (Math.floor(t * 2) % 7 === 0) { this.R(416, 168, 1, 3, '#fff7c2'); this.R(415, 169, 3, 1, '#fff7c2'); }
+    // кузнец-оружейник: выдаёт снаряжение, подпрыгивает при разговоре, как старейшина
+    const sHop = Math.sin(Math.min(1, this.hop.smith / 0.45) * Math.PI) * 4;
+    const sp = 0.5 + 0.5 * Math.sin(t * 2.5 + 2);
+    c.save(); c.strokeStyle = `rgba(255,200,61,${0.35 + 0.3 * sp})`; c.lineWidth = 1;
+    c.beginPath(); c.ellipse(420, 190, 14 + sp * 2, 5 + sp, 0, 0, Math.PI * 2); c.stroke(); c.restore();
+    this.glow(420, 178, 18, '255,200,90', 0.12 + 0.06 * sp);
+    this.sprite('n_smith', 420, 184 + Math.sin(t * 2 + 2) * 0.5 - sHop, true);
 
     // герой: походка — покачивание, сжатие на шаге, дыхание в покое
     const b = this.walkBlend;
@@ -653,7 +653,7 @@ export class LobbyScene {
       [PORTAL.x, PORTAL.y, 62],
       [181, 80, 34], [365, 80, 34],
       [this.px, this.py - 6, 34],
-      [96, 118, 36], [100, 176, 36], [421, 176, 30], [481, 160, 30], [18, 190, 24], [494, 190, 24],
+      [96, 118, 36], [100, 176, 36], [420, 178, 30], [481, 160, 30], [18, 190, 24], [494, 190, 24],
       ...LOBBY_NPCS.map((n): [number, number, number] => [n.x, n.y - 6, 26]),
     ];
     for (const [x, y, r] of holes) {
