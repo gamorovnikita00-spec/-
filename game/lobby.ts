@@ -32,11 +32,24 @@ export const LOBBY_SOLIDS: Box[] = [
   { x: 360, y: 124, w: 10, h: 10 }, // колонна с факелом
   { x: 372, y: 214, w: 14, h: 10 }, // мешки
   { x: 470, y: 226, w: 10, h: 10 }, // бочка у портала
+  { x: 18, y: 150, w: 10, h: 10 },  // бочка у левой стены
+  { x: 440, y: 212, w: 14, h: 14 }, // ящик у сундука
+  // жители комнаты (ноги на точке)
+  { x: 323, y: 200, w: 14, h: 8 },  // кузнец у наковальни
+  { x: 394, y: 94, w: 14, h: 8 },   // стражник у портала
+  { x: 143, y: 164, w: 14, h: 8 },  // маг у стеллажа
 ];
 
 // Границы, по которым можно ходить (внутри стен)
 export const LOBBY_BOUNDS = { x0: 10, y0: 48, x1: WORLD_W - 10, y1: WORLD_H - 12 };
 export const LOBBY_SPAWN = { x: 256, y: 212 };
+
+// Жители комнаты: без подсказок, стоят на месте и дышат. Ноги в точке (x, y)
+export const LOBBY_NPCS: { key: string; x: number; y: number; flip: boolean; phase: number }[] = [
+  { key: 'n_smith', x: 330, y: 206, flip: true, phase: 0.5 },
+  { key: 'h_knight', x: 402, y: 100, flip: false, phase: 1.2 },
+  { key: 'h_wizard', x: 150, y: 170, flip: false, phase: 2.1 },
+];
 
 // Точки взаимодействия: рядом с ними появляется подсказка и работает E / клик
 // Подписи на стенах и у объектов рисует HTML поверх канваса: их размер не зависит от масштаба пикселей
@@ -81,7 +94,7 @@ export function nearSpot(x: number, y: number): Spot | null {
 const WALK_SPEED = 80;     // пикселей мира в секунду (как у героя в подземелье)
 const STRIDE = 7.5;        // пикселей на один шаг
 const PORTAL_DELAY = 0.6;  // вспышка и тряска перед входом в поход
-const TORCHES = [72, 192, 312, 432];
+const TORCHES = [22, 72, 192, 312, 432, 492];
 const PORTAL = { x: 452, y: 98 };
 const CRYSTALS: [number, number, string][] = [[474, 170, '#5ef2ff'], [484, 166, '#ff6ad5'], [478, 152, '#ff6ad5'], [488, 176, '#5ef2ff']];
 const SPARK_COLORS = ['#ffe36b', '#ff6ad5', '#5ef2ff', '#b66cff', '#ffffff'];
@@ -434,8 +447,8 @@ export class LobbyScene {
       this.R(x, y, 14, 14, '#8a5a2b'); this.R(x, y, 14, 1, '#b07a40');
       this.R(x + 6, y, 1, 14, '#5c3a1c'); this.R(x, y + 6, 14, 1, '#5c3a1c');
     };
-    barrel(40, 214); barrel(54, 222); barrel(470, 226);
-    crate(126, 210);
+    barrel(40, 214); barrel(54, 222); barrel(470, 226); barrel(18, 150);
+    crate(126, 210); crate(440, 212);
     // стол у стены: кружка и склянка
     this.R(180, 70, 30, 4, '#8a5a2b'); this.R(182, 74, 3, 6, '#5c3a1c'); this.R(205, 74, 3, 6, '#5c3a1c');
     this.R(186, 66, 3, 4, '#e8e8f0'); this.R(198, 65, 2, 5, '#3fbf5f');
@@ -592,6 +605,13 @@ export class LobbyScene {
     c.beginPath(); c.ellipse(100, 190, 14 + cp * 2, 5 + cp, 0, 0, Math.PI * 2); c.stroke(); c.restore();
     this.sprite('n_elder', 100, 190 + Math.sin(t * 2 + 1) * 0.5 - eHop, false);
 
+    // жители комнаты: стоят, покачиваются и смотрят в сторону
+    for (const n of LOBBY_NPCS) {
+      const bob = Math.sin(t * 2 + n.phase) * 0.5;
+      this.shadowAt(n.x, n.y + 1, 12);
+      this.sprite(n.key, n.x, n.y + bob, n.flip);
+    }
+
     // сундук снаряжения: мерцает и иногда блестит
     this.R(410, 178, 22, 12, '#8a5a2b');
     this.R(410, 172, 22, 7, '#b07a40');
@@ -634,6 +654,7 @@ export class LobbyScene {
       [181, 80, 34], [365, 80, 34],
       [this.px, this.py - 6, 34],
       [96, 118, 36], [100, 176, 36], [421, 176, 30], [481, 160, 30], [18, 190, 24], [494, 190, 24],
+      ...LOBBY_NPCS.map((n): [number, number, number] => [n.x, n.y - 6, 26]),
     ];
     for (const [x, y, r] of holes) {
       const g = d.createRadialGradient(x, y, 0, x, y, r);
