@@ -11,7 +11,7 @@ import {
 } from './game/meta';
 import { Overlay, Sprite, Stat } from './ui';
 
-type Dialog = 'elder' | 'merchant' | 'chest' | null;
+type Dialog = 'elder' | 'merchant' | 'smith' | null;
 
 export function LobbyScreen({ meta, setMeta, onStart, onMenu }: {
   meta: Meta;
@@ -124,7 +124,7 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu }: {
             {note && <div className={`mb-3 text-center text-[9px] ${note.ok ? 'text-green-300' : 'text-red-300'}`}>{note.text}</div>}
             {dialog === 'elder' && <QuestsPanel meta={meta} act={act} />}
             {dialog === 'merchant' && <ShopPanel meta={meta} act={act} />}
-            {dialog === 'chest' && <LoadoutPanel meta={meta} setMeta={setMeta} />}
+            {dialog === 'smith' && <LoadoutPanel meta={meta} setMeta={setMeta} />}
           </div>
         </Overlay>
       )}
