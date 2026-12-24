@@ -1,6 +1,6 @@
 // Лобби — отдельная комната, по которой герой ходит. Здесь торговка за прилавком,
 // старейшина у доски квестов, сундук снаряжения и портал в поход.
-import { initSprites, SPR } from './sprites';
+import { initSprites, SPR, THEMES } from './sprites';
 
 export const LW = 384; // логическая ширина комнаты (пиксели)
 export const LH = 224; // логическая высота
@@ -85,12 +85,20 @@ export class LobbyScene {
   private hero: string;
   private companion: string | null;
   private ctx: CanvasRenderingContext2D;
+  private buf: HTMLCanvasElement;
+  private bufCtx: CanvasRenderingContext2D;
+  private darkCv: HTMLCanvasElement;
+  private darkCtx: CanvasRenderingContext2D;
 
   constructor(private cv: HTMLCanvasElement, private hooks: LobbyHooks, hero: string, companion: string | null) {
     this.hero = hero; this.companion = companion;
     cv.width = LW; cv.height = LH;
     this.ctx = cv.getContext('2d')!;
     this.ctx.imageSmoothingEnabled = false;
+    this.buf = document.createElement('canvas'); this.buf.width = LW; this.buf.height = LH;
+    this.bufCtx = this.buf.getContext('2d')!; this.bufCtx.imageSmoothingEnabled = false;
+    this.darkCv = document.createElement('canvas'); this.darkCv.width = LW; this.darkCv.height = LH;
+    this.darkCtx = this.darkCv.getContext('2d')!;
     initSprites();
   }
 
@@ -232,45 +240,95 @@ export class LobbyScene {
   }
 
   private draw() {
+    const main = this.ctx;
+    this.ctx = this.bufCtx;
+    this.drawRoom();
+    this.applyDark();
+    this.ctx = main;
+    main.drawImage(this.buf, 0, 0);
+    this.drawOverlay();
+  }
+
+  // мрак как в походе: комната затемнена, а вокруг факелов, портала, жителей и героя свет
+  private applyDark() {
+    const d = this.darkCtx;
+    d.globalCompositeOperation = 'source-over';
+    d.clearRect(0, 0, LW, LH);
+    d.fillStyle = 'rgba(4,4,18,0.5)';
+    d.fillRect(0, 0, LW, LH);
+    d.globalCompositeOperation = 'destination-out';
+    const holes: [number, number, number][] = [
+      [72, 22, 56], [192, 22, 56], [312, 22, 56], [318, 98, 62],
+      [this.px, this.py - 6, 34], [96, 118, 36], [100, 180, 36], [273, 178, 28],
+    ];
+    for (const [x, y, r] of holes) {
+      const g = d.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      d.fillStyle = g; d.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    d.globalCompositeOperation = 'source-over';
+    this.ctx.drawImage(this.darkCv, 0, 0);
+  }
+
+  // искорки и подсказка рисуются поверх затемнения, чтобы оставаться яркими
+  private drawOverlay() {
+    const c = this.ctx;
+    // искорки
+    for (const sp of this.sparks) {
+      c.globalAlpha = Math.min(1, sp.t * 1.5);
+      this.R(sp.x, sp.y, 1, 1, sp.c);
+      c.globalAlpha = 1;
+    }
+
+    // подсказка рядом с объектом (над ним, в свободном месте)
+    if (this.near) {
+      const s = LOBBY_SPOTS.find((x) => x.id === this.near)!;
+      const yy = PROMPT_Y[s.id];
+      c.font = '8px "Press Start 2P", monospace';
+      const w = c.measureText(s.prompt).width + 10;
+      const bx = Math.round(s.x - w / 2);
+      this.R(bx, yy, w, 13, '#0a0b16');
+      this.R(bx, yy, w, 1, '#ffc83d'); this.R(bx, yy + 12, w, 1, '#ffc83d');
+      c.fillStyle = '#fff7c2'; c.textAlign = 'left';
+      c.fillText(s.prompt, bx + 5, yy + 9);
+    }
+  }
+
+  private drawRoom() {
     const c = this.ctx;
     const t = this.time;
+    // (комната)
 
-    // стены: тёплая бирюза с кладкой
-    this.R(0, 0, LW, 46, '#1f5f6b');
-    for (let row = 0; row < 5; row++) for (let i = -1; i < LW / 16 + 1; i++) {
-      this.R(i * 16 + (row % 2) * 8, row * 8 + 2, 15, 1, '#2a7480');
+    // стены и пол — те же цвета, что у первого этажа подземелья
+    const th = THEMES[0];
+    this.R(0, 0, LW, 46, th.mortar);
+    for (let row = 0; row < 4; row++) for (let i = -1; i < LW / 16 + 1; i++) {
+      this.R(i * 16 + (row % 2) * 8, row * 9 + 2, 15, 7, (i + row) % 2 ? th.brickA : th.brickB);
     }
-    // баннеры со значками
-    const banners = ['#c0392b', '#2e86de', '#ffc83d', '#8e44ad'];
-    [24, 120, 240, 336].forEach((bx, i) => {
-      this.R(bx - 10, 6, 22, 1, '#6b4a2a');
-      this.R(bx - 8, 7, 18, 22, banners[i]);
-      this.R(bx - 8, 27, 18, 2, banners[i]);
-      this.R(bx - 2, 14, 6, 6, '#fff7c2'); this.R(bx, 12, 2, 10, '#fff7c2');
-    });
-    // фонари на стене: мерцают
+    this.R(0, 38, LW, 8, th.rim); this.R(0, 38, LW, 1, th.top);
+    // факелы на стене: тёплый свет, мерцают, как в походе
     [72, 192, 312].forEach((lx) => {
-      const f = 0.7 + 0.3 * Math.sin(t * 9 + lx);
-      this.glow(lx + 2, 26, 26, '255,170,60', 0.35 * f);
-      this.R(lx, 20, 4, 7, '#c9a04a'); this.R(lx + 1, 21, 2, 4, `rgba(255,220,120,${f})`);
+      const f = Math.sin(t * 14 + lx * 0.1) * 0.5 + 0.5;
+      this.R(lx - 1, 14, 2, 8, '#2a1c10');
+      this.R(lx - 3, 20, 6, 2, '#6a6a7a');
+      this.R(lx - 1, 10 - Math.round(f), 3, 4 + Math.round(f), '#ff9a2a');
+      this.R(lx, 11, 1, 2, '#ffe36b');
+      this.glow(lx, 16, 36, th.glow, 0.3 * (0.8 + 0.2 * f));
     });
-    // плинтус
-    this.R(0, 40, LW, 6, '#c9a04a'); this.R(0, 45, LW, 1, '#7a5a20');
-
-    // пол: мозаика из фиолетовых плиток
+    // пол: плитки подземелья с тонкими швами
     for (let y = 46; y < LH; y += 16) {
       for (let x = 0; x < LW; x += 16) {
-        const dark = ((x / 16) + (y / 16)) % 2 === 0;
-        this.R(x, y, 16, 16, dark ? '#8a5a9e' : '#7b4e8f');
-        this.R(x, y, 16, 1, dark ? '#9d6fb4' : '#8e62a2');
+        const even = ((x / 16) + (y / 16)) % 2 === 0;
+        this.R(x, y, 16, 16, even ? th.floorA : th.floorB);
+        this.R(x + 15, y, 1, 16, th.mortar); this.R(x, y + 15, 16, 1, th.mortar);
       }
     }
-    // круглая мозаика под порталом
-    c.save(); c.fillStyle = 'rgba(42,157,143,0.45)'; c.beginPath(); c.ellipse(318, 100, 30, 14, 0, 0, Math.PI * 2); c.fill(); c.restore();
-    // ковёр от двери к центру
-    this.R(166, 150, 52, 74, '#b8323a');
-    this.R(166, 150, 52, 2, '#ffc83d'); this.R(166, 150, 2, 74, '#ffc83d'); this.R(216, 150, 2, 74, '#ffc83d');
-    for (let y = 156; y < LH - 6; y += 10) for (let x = 172; x < 212; x += 10) this.R(x + ((y / 10) % 2) * 5, y, 3, 3, '#e0604a');
+    // круг под порталом: тёмный камень с холодным свечением
+    c.save(); c.fillStyle = 'rgba(94,242,255,0.10)'; c.beginPath(); c.ellipse(318, 100, 32, 15, 0, 0, Math.PI * 2); c.fill(); c.restore();
+    // ковёр от двери к центру: приглушённый красный с золотой каймой
+    this.R(166, 150, 52, 74, '#5a2330');
+    this.R(166, 150, 52, 2, '#8a6a2a'); this.R(166, 150, 2, 74, '#8a6a2a'); this.R(216, 150, 2, 74, '#8a6a2a');
+    for (let y = 156; y < LH - 6; y += 10) for (let x = 172; x < 212; x += 10) this.R(x + ((y / 10) % 2) * 5, y, 3, 3, '#7a3040');
 
     // книжный шкаф с цветными корешками
     this.R(8, 56, 24, 48, '#6b4a2a');
@@ -333,13 +391,13 @@ export class LobbyScene {
 
     // навес с полосками и бахромой
     for (let x = 36; x < 158; x += 8) {
-      this.R(x, 66, 8, 12, (x / 8) % 2 ? '#e0463f' : '#f4f7ff');
-      this.R(x + 1, 78, 6, 2, (x / 8) % 2 ? '#e0463f' : '#f4f7ff');
+      this.R(x, 66, 8, 12, (x / 8) % 2 ? '#6e2b33' : '#8d8fa8');
+      this.R(x + 1, 78, 6, 2, (x / 8) % 2 ? '#6e2b33' : '#8d8fa8');
     }
-    this.R(36, 66, 122, 1, '#6b1f1f');
-    this.R(36, 80, 122, 1, '#6b1f1f');
+    this.R(36, 66, 122, 1, '#2a1518');
+    this.R(36, 80, 122, 1, '#2a1518');
     this.R(36, 96, 4, 22, '#6b4a2a'); this.R(154, 96, 4, 22, '#6b4a2a');
-    this.R(60, 58, 72, 9, '#2a2030'); c.font = '7px "Press Start 2P", monospace'; c.fillStyle = '#ffc83d'; c.textAlign = 'center';
+    this.R(60, 58, 72, 9, '#14172a'); c.font = '7px "Press Start 2P", monospace'; c.fillStyle = '#ffc83d'; c.textAlign = 'center';
     c.fillText('ЛАВКА', 96, 65);
 
     // доска квестов со свитками, старейшина у доски
@@ -371,26 +429,6 @@ export class LobbyScene {
       const cy = this.py - 6 + Math.sin(a * 2) * 2;
       if (this.companion === 'wisp') this.glow(cx, cy, 10, '255,210,90', 0.5);
       this.sprite(`c_${this.companion}`, cx, cy + 4, 2, Math.cos(a) < 0);
-    }
-
-    // искорки
-    for (const sp of this.sparks) {
-      c.globalAlpha = Math.min(1, sp.t * 1.5);
-      this.R(sp.x, sp.y, 1, 1, sp.c);
-      c.globalAlpha = 1;
-    }
-
-    // подсказка рядом с объектом (над ним, в свободном месте)
-    if (this.near) {
-      const s = LOBBY_SPOTS.find((x) => x.id === this.near)!;
-      const yy = PROMPT_Y[s.id];
-      c.font = '8px "Press Start 2P", monospace';
-      const w = c.measureText(s.prompt).width + 10;
-      const bx = Math.round(s.x - w / 2);
-      this.R(bx, yy, w, 13, '#0a0b16');
-      this.R(bx, yy, w, 1, '#ffc83d'); this.R(bx, yy + 12, w, 1, '#ffc83d');
-      c.fillStyle = '#fff7c2'; c.textAlign = 'left';
-      c.fillText(s.prompt, bx + 5, yy + 9);
     }
   }
 }
