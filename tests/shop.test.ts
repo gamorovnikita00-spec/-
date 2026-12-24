@@ -5,6 +5,7 @@ import { WEAPONS } from '../game/weapons';
 import { HERO_SPRITES, NPC_SPRITES, WEAPON_SPRITES } from '../game/spriteData';
 import {
   defaultMeta, sanitizeMeta, buyHero, buyWeapon, claimQuest, bankRun, countRun, setLoadout, runHero, QUESTS, WEAPON_PRICES, questDone, NPCS,
+  buyCosmetic, toggleCosmetic, addSparksTest, runCosmetics,
 } from '../game/meta';
 
 // 1) у каждого бойца, NPC и оружия есть спрайт — иначе игра упадёт при отрисовке
@@ -88,5 +89,47 @@ const gg: any = new Game(cvStub(), cvStub(), HEROES[0], noopCb);
 gg.loadFloor(1);
 const en = gg.enemies.find((e: any) => !e.dead && e.spawn <= 0);
 if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNow().killsBy[en.def.id] === 1, gg.statsNow().killsBy); }
+
+// косметика за искры 🔶 (отдельно от монет и кристаллов)
+{
+  let m = defaultMeta();
+  const r0 = buyCosmetic(m, 'trail-frost');
+  check('cosmetic: cannot buy without sparks', !r0.ok);
+  m = addSparksTest(m, 300).meta;
+  check('cosmetic: test top-up adds sparks only', m.sparks === 300 && m.wallet === 0 && m.gems === 0);
+  const r1 = buyCosmetic(m, 'tracer-rainbow');
+  check('cosmetic: rainbow tracer costs 200 sparks', r1.ok && r1.meta.sparks === 100 && r1.meta.cosmetics.includes('tracer-rainbow'));
+  m = r1.ok ? r1.meta : m;
+  check('cosmetic: cannot buy twice', !buyCosmetic(m, 'tracer-rainbow').ok);
+  check('cosmetic: unknown id rejected', !buyCosmetic(m, 'nope').ok);
+  const t1 = toggleCosmetic(m, 'tracer-rainbow');
+  check('cosmetic: equip tracer', t1.ok && t1.meta.loadout.tracer === 'tracer-rainbow' && runCosmetics(t1.meta).tracer === 'tracer-rainbow');
+  m = t1.ok ? t1.meta : m;
+  const t2 = toggleCosmetic(m, 'tracer-rainbow');
+  check('cosmetic: second toggle unequips', t2.ok && t2.meta.loadout.tracer === null);
+  check('cosmetic: equip unowned rejected', !toggleCosmetic(defaultMeta(), 'trail-gold').ok);
+  const eq = toggleCosmetic(addSparksTest(m, 500).meta, 'trail-gold');
+  check('cosmetic: trail and tracer are separate slots', !eq.ok || eq.meta.loadout.tracer === m.loadout.tracer);
+  const saved = sanitizeMeta({ sparks: 50, cosmetics: ['trail-gold', 'bogus'], loadout: { trail: 'tracer-fire', tracer: 'tracer-fire' } });
+  check('sanitize: sparks kept, unowned cosmetic dropped', saved.sparks === 50 && saved.cosmetics.join() === 'trail-gold' && saved.loadout.trail === null && saved.loadout.tracer === null);
+  const kept = sanitizeMeta({ cosmetics: ['trail-gold'], loadout: { trail: 'trail-gold', tracer: null } });
+  check('sanitize: owned trail stays equipped', kept.loadout.trail === 'trail-gold');
+  check('sanitize: old saves get default cosmetics', sanitizeMeta({}).sparks === 0 && sanitizeMeta({}).loadout.trail === null);
+}
+// трассер реально оставляет след у своих пуль, у чужих — нет
+{
+  const gt = new Game(cvStub(), cvStub(), HEROES[0], { onDead: noop, onWin: noop, onPerks: noop, onPause: noop }, { cosmetics: { trail: 'trail-gold', tracer: 'tracer-rainbow' } });
+  const anyT = gt as any;
+  check('engine: trail colour applied', gt.trailColor === '#ffd23f' && gt.tracerId === 'tracer-rainbow');
+  anyT.bullets = [];
+  anyT.loadFloor(1);
+  const px = gt.player.x, py = gt.player.y;
+  const own = anyT.mkBullet({ x: px, y: py, vx: 60, vy: 0, dmg: 1, r: 2, life: 1, friendly: true, style: 'bullet' });
+  const foe = anyT.mkBullet({ x: px, y: py, vx: 60, vy: 0, dmg: 1, r: 2, life: 1, friendly: false, style: 'eorb' });
+  check('engine: own bullet gets tracer, enemy bullet does not', own.tracer === 'tracer-rainbow' && foe.tracer === null);
+  for (let i = 0; i < 12; i++) anyT.updateBullets(1 / 60);
+  check('engine: tracer keeps last 8 points', own.tr.length === 8, { len: own.tr.length });
+  check('engine: enemy bullet has no trail', foe.tr.length === 0, { len: foe.tr.length });
+}
 
 done('shop');

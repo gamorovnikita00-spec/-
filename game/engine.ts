@@ -3,6 +3,7 @@ import { renderMap, initSprites, paintDecal, THEMES, T } from './sprites';
 import { ENEMIES, SPAWNABLE } from './enemies';
 import { WEAPON_BY_ID, mkWeapon, rollWeapon, type WeaponDef, type WeaponInst } from './weapons';
 import { HEROES, PERKS, WEAPON_BUFFS, type Perk } from './heroes';
+import { COSMETIC_BY_ID } from './cosmetics';
 import { runAI } from './ai';
 import { drawGame } from './render';
 import { sfx, initAudio, setMusic, musicTick } from './audio';
@@ -72,8 +73,10 @@ export class Game {
 
   // компаньон похода (или null): его бонус применяется сразу при создании героя
   companion: string | null = null;
+  trailColor: string | null = null;
+  tracerId: string | null = null;
 
-  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null } = {}) {
+  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null; cosmetics?: { trail?: string | null; tracer?: string | null } } = {}) {
     this.cv = cv; this.ui = ui; this.cb = cb;
     this.ctx = cv.getContext('2d')!;
     this.uctx = ui.getContext('2d')!;
@@ -82,6 +85,11 @@ export class Game {
     this.player = this.createPlayer(hero);
     const comp = opts.companion ? COMPANION_BY_ID[opts.companion] : undefined;
     if (comp) { this.companion = comp.id; comp.apply(this.player); }
+    // косметика: цвет следа героя и id трассера для своих пуль
+    const tr = opts.cosmetics?.trail ? COSMETIC_BY_ID[opts.cosmetics.trail] : undefined;
+    this.trailColor = tr && tr.kind === 'trail' ? tr.color : null;
+    const tc = opts.cosmetics?.tracer ? COSMETIC_BY_ID[opts.cosmetics.tracer] : undefined;
+    this.tracerId = tc && tc.kind === 'tracer' ? tc.id : null;
     this.touch.on = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     this.resize();
     this.loadFloor(1);
@@ -573,7 +581,7 @@ export class Game {
       this.parts.push({
         x: bx + rnd(-1, 1), y: p.y + 7 + rnd(-1, 1),
         vx: -side * 14 * (p.face < 0 ? -1 : 1) + rnd(-6, 6), vy: rnd(-12, -3),
-        life: rnd(0.22, 0.34), max: 0.34, color: '#b9b2a0', size: 1, grav: -18, fric: 4,
+        life: rnd(0.22, 0.34), max: 0.34, color: this.trailColor ?? '#b9b2a0', size: 1, grav: -18, fric: 4,
       });
     }
   }
@@ -653,7 +661,7 @@ export class Game {
       // след рывка: силуэты героя остаются позади и тают
       p.trail.push({ x: p.x, y: p.y, t: 0.26 });
       if (p.trail.length > 10) p.trail.shift();
-      if (Math.random() < 0.8) this.parts.push({ x: p.x, y: p.y + 2, vx: 0, vy: 0, life: 0.25, max: 0.25, color: '#7be6a0', size: 3, grav: 0, fric: 1 });
+      if (Math.random() < 0.8) this.parts.push({ x: p.x, y: p.y + 2, vx: 0, vy: 0, life: 0.25, max: 0.25, color: this.trailColor ?? '#7be6a0', size: 3, grav: 0, fric: 1 });
       if (p.dash.t <= 0) p.dash = null;
     } else {
       const ox = p.x; const oy = p.y;
@@ -759,9 +767,10 @@ export class Game {
   mkBullet(o: Partial<Bullet> & { x: number; y: number; vx: number; vy: number }): Bullet {
     const b: Bullet = {
       dmg: 1, r: 2, life: 1, maxLife: 1, friendly: true, style: 'bullet', pierce: 0, bounce: 0, blast: 0, burn: 0, slow: 0, homing: 0, knock: 20,
-      crit: false, hits: [], fuse: false, pull: 0, tick: 0, ang: 0, accel: 0, friction: 0, boom: null, wave: false, spawn: 0, ...o,
+      crit: false, hits: [], fuse: false, pull: 0, tick: 0, ang: 0, accel: 0, friction: 0, boom: null, wave: false, spawn: 0, tracer: null, tr: [], ...o,
     };
     b.maxLife = b.life;
+    if (b.friendly && this.tracerId) b.tracer = this.tracerId;
     b.ang = Math.atan2(b.vy, b.vx);
     this.bullets.push(b);
     return b;
@@ -1724,6 +1733,7 @@ export class Game {
     const lv = this.level;
     for (const b of this.bullets) {
       b.life -= dt; b.spawn += dt;
+      if (b.tracer) { b.tr.push({ x: b.x, y: b.y }); if (b.tr.length > 8) b.tr.shift(); }
       if (b.accel) { const s = 1 + b.accel * dt; b.vx *= s; b.vy *= s; }
       if (b.friction) { const s = Math.max(0, 1 - b.friction * dt); b.vx *= s; b.vy *= s; if (b.fuse && Math.hypot(b.vx, b.vy) < 12) { b.vx = 0; b.vy = 0; } }
       if (b.homing && b.friendly) {

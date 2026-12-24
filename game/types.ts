@@ -10,6 +10,8 @@ export interface Bullet {
   boom: { phase: number; ox: number; oy: number; dist: number } | null;
   wave: boolean;
   spawn: number;
+  tracer: string | null; // id косметики-трассера (только у пуль игрока)
+  tr: { x: number; y: number }[]; // последние точки полёта для трассера
 }
 
 export interface EnemyDef {

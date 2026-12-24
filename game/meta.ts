@@ -3,6 +3,7 @@
 import { HEROES } from './heroes';
 import { WEAPON_BY_ID } from './weapons';
 import { COMPANION_BY_ID } from './companions';
+import { COSMETIC_BY_ID, COSMETICS, type Cosmetic } from './cosmetics';
 import type { HeroDef } from './types';
 
 export const META_KEY = 'ember_meta_v1';
@@ -18,11 +19,13 @@ export interface Totals {
 export interface Meta {
   wallet: number;                  // монеты 🪙 — оружие и бойцы
   gems: number;                    // кристаллы 💎 — компаньоны (отдельная валюта)
+  sparks: number;                  // искры 🔶 — косметика (тестовая валюта, за деньги не продаётся)
+  cosmetics: string[];             // купленная косметика
   companions: string[];            // купленные компаньоны
   heroes: string[];                // бойцы, которых можно выбрать (бесплатные + купленные)
   weapons: string[];               // купленное оружие для второго слота
   claimed: string[];               // id квестов, награда которых уже забрана
-  loadout: { hero: string; weapon: string | null; companion: string | null };
+  loadout: { hero: string; weapon: string | null; companion: string | null; trail: string | null; tracer: string | null };
   totals: Totals;
 }
 
@@ -67,11 +70,13 @@ export function defaultMeta(): Meta {
   return {
     wallet: 0,
     gems: 0,
+    sparks: 0,
+    cosmetics: [],
     companions: [],
     heroes: HEROES.filter((h) => !h.price).map((h) => h.id),
     weapons: [],
     claimed: [],
-    loadout: { hero: 'knight', weapon: null, companion: null },
+    loadout: { hero: 'knight', weapon: null, companion: null, trail: null, tracer: null },
     totals: { coinsEarned: 0, runs: 0, wins: 0, bestFloor: 0, killsBy: {} },
   };
 }
@@ -93,17 +98,24 @@ export function sanitizeMeta(raw: unknown): Meta {
   const companions = strs(r.companions, Object.keys(COMPANION_BY_ID));
   const lc = r.loadout?.companion;
   const companion = typeof lc === 'string' && companions.includes(lc) ? lc : null;
+  const cosmetics = strs(r.cosmetics, Object.keys(COSMETIC_BY_ID));
+  const ownedKind = (kind: string, v: unknown) => {
+    const c = typeof v === 'string' ? COSMETIC_BY_ID[v] : undefined;
+    return c && c.kind === kind && cosmetics.includes(c.id) ? c.id : null;
+  };
   const t = r.totals || {};
   const killsBy: Record<string, number> = {};
   if (t.killsBy && typeof t.killsBy === 'object') for (const [k, v] of Object.entries(t.killsBy)) killsBy[k] = num(v);
   return {
     wallet: num(r.wallet),
     gems: num(r.gems),
+    sparks: num(r.sparks),
+    cosmetics,
     companions,
     heroes,
     weapons,
     claimed: strs(r.claimed, QUESTS.map((q) => q.id)),
-    loadout: { hero, weapon, companion },
+    loadout: { hero, weapon, companion, trail: ownedKind('trail', r.loadout?.trail), tracer: ownedKind('tracer', r.loadout?.tracer) },
     totals: {
       coinsEarned: num(t.coinsEarned), runs: num(t.runs), wins: num(t.wins), bestFloor: num(t.bestFloor), killsBy,
     },
@@ -155,6 +167,36 @@ export function buyCompanion(m: Meta, id: string): Result {
   if (m.gems < c.price) return { ok: false, error: `Не хватает кристаллов: нужно ${c.price} 💎` };
   return { ok: true, msg: `${c.name} теперь с вами`, meta: { ...m, gems: m.gems - c.price, companions: [...m.companions, id] } };
 }
+
+// ---- косметика (искры 🔶)
+export function buyCosmetic(m: Meta, id: string): Result {
+  const c = COSMETIC_BY_ID[id];
+  if (!c) return { ok: false, error: 'Такой косметики нет' };
+  if (m.cosmetics.includes(id)) return { ok: false, error: 'Уже куплено' };
+  if (m.sparks < c.price) return { ok: false, error: `Не хватает искр: нужно ${c.price} 🔶` };
+  return { ok: true, msg: `${c.name} куплен`, meta: { ...m, sparks: m.sparks - c.price, cosmetics: [...m.cosmetics, id] } };
+}
+
+// надеть / снять: одна вещь на каждый вид (след или трассер)
+export function toggleCosmetic(m: Meta, id: string): Result {
+  const c = COSMETIC_BY_ID[id];
+  if (!c || !m.cosmetics.includes(id)) return { ok: false, error: 'Сначала купите' };
+  const on = c.kind === 'trail' ? m.loadout.trail === id : m.loadout.tracer === id;
+  const next = on ? null : id;
+  const loadout = c.kind === 'trail' ? { ...m.loadout, trail: next } : { ...m.loadout, tracer: next };
+  return { ok: true, msg: on ? `${c.name} снят` : `${c.name} надет`, meta: { ...m, loadout } };
+}
+
+// тестовое пополнение искр: кнопка в магазине, нигде не продаётся
+export function addSparksTest(m: Meta, n: number): Result {
+  return { ok: true, msg: `Тест: +${n} 🔶`, meta: { ...m, sparks: m.sparks + n } };
+}
+
+export function runCosmetics(m: Meta): { trail: string | null; tracer: string | null } {
+  return { trail: m.loadout.trail, tracer: m.loadout.tracer };
+}
+
+export function cosmeticList(kind: Cosmetic['kind']): Cosmetic[] { return COSMETICS.filter((c) => c.kind === kind); }
 
 export function questDone(q: Quest, t: Totals): boolean { return q.progress(t) >= q.goal; }
 

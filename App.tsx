@@ -5,7 +5,7 @@ import { WEAPONS, RARITY_COLORS, RARITY_NAMES } from './game/weapons';
 import { initAudio, setMuted, setSfxVolume, setMusicVolume, sfx } from './game/audio';
 import { getSettings, applySettings, resetSettings, onSettingsChange, type Settings } from './game/settings';
 import {
-  loadMeta, saveMeta, bankRun as bankMeta, countRun, runHero, runCompanion, heroDef, type Meta,
+  loadMeta, saveMeta, bankRun as bankMeta, countRun, runHero, runCompanion, runCosmetics, heroDef, type Meta,
 } from './game/meta';
 import { LobbyScreen } from './Lobby';
 import { Sprite, Overlay } from './ui';
@@ -82,7 +82,7 @@ export default function App() {
         onWin: (s) => { bank(s, true); setWin(s); },
         onPerks: (p) => setPerks(p),
         onPause: (p) => setPaused(p),
-      }, { companion: runCompanion(metaRef.current) });
+      }, { companion: runCompanion(metaRef.current), cosmetics: runCosmetics(metaRef.current) });
       gameRef.current = g;
       g.start();
     };
