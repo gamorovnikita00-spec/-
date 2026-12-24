@@ -2,36 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Game, type Stats } from './game/engine';
 import { HEROES, type Perk } from './game/heroes';
 import { WEAPONS, RARITY_COLORS, RARITY_NAMES } from './game/weapons';
-import { previewURL } from './game/sprites';
 import { initAudio, setMuted, setSfxVolume, setMusicVolume, sfx } from './game/audio';
 import { getSettings, applySettings, resetSettings, onSettingsChange, type Settings } from './game/settings';
 import {
-  loadMeta, saveMeta, bankRun as bankMeta, countRun, runHero, setLoadout, buyHero, buyWeapon, claimQuest,
-  questDone, QUESTS, NPCS, WEAPON_PRICES, heroDef, type Meta, type Result, type Totals,
+  loadMeta, saveMeta, bankRun as bankMeta, countRun, runHero, runCompanion, heroDef, type Meta,
 } from './game/meta';
+import { LobbyScreen } from './Lobby';
+import { Sprite, Overlay } from './ui';
 
-// экраны меню: заставка, лобби и его разделы, справка, настройки
-type View = 'title' | 'hub' | 'quests' | 'shop' | 'loadout' | 'arsenal' | 'help' | 'settings';
-type Screen = 'menu' | 'game';
+// экраны: заставка-меню (с арсеналом, справкой, настройками), лобби-комната и поход
+type View = 'title' | 'arsenal' | 'help' | 'settings';
+type Screen = 'menu' | 'lobby' | 'game';
 
 function fmtTime(s: number) {
   const m = Math.floor(s / 60);
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-}
-
-function Sprite({ id, size = 4, frame = 0, className = '' }: { id: string; size?: number; frame?: number; className?: string }) {
-  const url = useMemo(() => previewURL(id, frame), [id, frame]);
-  const [dim, setDim] = useState({ w: 0, h: 0 });
-  return (
-    <img
-      src={url}
-      alt=""
-      draggable={false}
-      onLoad={(e) => setDim({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-      className={`pixelated ${className}`}
-      style={{ width: dim.w * size || undefined, height: dim.h * size || undefined }}
-    />
-  );
 }
 
 // текущие настройки как React-состояние: компоненты перерисовываются при каждом изменении
@@ -45,7 +30,6 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('menu');
   const [view, setView] = useState<View>('title');
   const [meta, setMeta] = useState<Meta>(() => loadMeta());
-  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const [runId, setRunId] = useState(0);
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false); // настройки поверх паузы
@@ -67,7 +51,6 @@ export default function App() {
   useEffect(() => { setMuted(settings.muted); }, [settings.muted]);
 
   useEffect(() => { saveMeta(meta); }, [meta]);
-  useEffect(() => { setNote(null); }, [view]);
 
   // снаряжение, с которым идёт поход: меняется только при смене бойца или оружия
   const runKey = `${meta.loadout.hero}|${meta.loadout.weapon}`;
@@ -99,7 +82,7 @@ export default function App() {
         onWin: (s) => { bank(s, true); setWin(s); },
         onPerks: (p) => setPerks(p),
         onPause: (p) => setPaused(p),
-      });
+      }, { companion: runCompanion(metaRef.current) });
       gameRef.current = g;
       g.start();
     };
@@ -135,15 +118,9 @@ export default function App() {
     setRunId((x) => x + 1);
     setScreen('game');
   };
-  const toMenu = () => { setScreen('menu'); setView('hub'); };
+  const toMenu = () => { setPaused(false); setScreen('lobby'); };
   const toTitle = () => { setScreen('menu'); setView('title'); };
   const go = (v: View) => { setView(v); sfx('click'); };
-
-  // результат покупки/награды: обновляем кошелёк и показываем короткое сообщение
-  const apply = (r: Result) => {
-    if (r.ok) { setMeta(r.meta); setNote({ text: r.msg, ok: true }); sfx('pick'); }
-    else { setNote({ text: r.error, ok: false }); sfx('click', 0.5); }
-  };
 
   // ------------------------------------------------------------------ game screen
   if (screen === 'game') {
@@ -240,13 +217,13 @@ export default function App() {
     );
   }
 
-  // ------------------------------------------------------------------ menu / lobby
+  // ------------------------------------------------------------------ лобби: комната, по которой ходит герой
+  if (screen === 'lobby') {
+    return <LobbyScreen meta={meta} setMeta={setMeta} onStart={start} onMenu={toTitle} />;
+  }
+
+  // ------------------------------------------------------------------ заставка
   const hero = heroDef(meta.loadout.hero) ?? HEROES[0];
-  const walletBar = (
-    <div className="wallet px-panel flex items-center gap-2 px-3 py-2 text-[10px] text-yellow-100">
-      <span>🪙</span><span>{meta.wallet}</span>
-    </div>
-  );
 
   return (
     <div className="relative h-full w-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#2a1f4a_0%,#0b0b18_65%)]">
@@ -266,7 +243,7 @@ export default function App() {
             </div>
 
             <div className="flex flex-col items-center gap-4">
-              <button className="px-btn menu-btn menu-btn-primary menu-in text-sm" style={{ animationDelay: '0.15s' }} onClick={() => go('hub')}>▶ Играть</button>
+              <button className="px-btn menu-btn menu-btn-primary menu-in text-sm" style={{ animationDelay: '0.15s' }} onClick={() => setScreen('lobby')}>▶ Играть</button>
               <button className="px-btn alt menu-btn menu-in text-sm" style={{ animationDelay: '0.22s' }} onClick={() => go('arsenal')}>Арсенал</button>
               <button className="px-btn alt menu-btn menu-in text-sm" style={{ animationDelay: '0.29s' }} onClick={() => go('settings')}>Настройки</button>
               <button className="px-btn alt menu-btn menu-in text-sm" style={{ animationDelay: '0.36s' }} onClick={() => go('help')}>Как играть</button>
@@ -280,179 +257,12 @@ export default function App() {
         {view !== 'title' && (
           <div key={view} className="view-in w-full">
             <div className="mb-6 flex items-center justify-between gap-3">
-              <button className="px-btn alt text-[10px]" onClick={() => go(view === 'quests' || view === 'shop' || view === 'loadout' ? 'hub' : 'title')}>← Назад</button>
+              <button className="px-btn alt text-[10px]" onClick={toTitle}>← Назад</button>
               <h2 className="title-glow text-center text-base sm:text-2xl">
-                {view === 'hub' ? 'Лобби' : view === 'quests' ? 'Квесты' : view === 'shop' ? 'Магазин' : view === 'loadout' ? 'Снаряжение' : view === 'arsenal' ? 'Арсенал' : view === 'help' ? 'Как играть' : 'Настройки'}
+                {view === 'arsenal' ? 'Арсенал' : view === 'help' ? 'Как играть' : 'Настройки'}
               </h2>
-              {view === 'hub' || view === 'quests' || view === 'shop' || view === 'loadout' ? walletBar : <span className="w-[100px]" />}
+              <span className="w-[100px]" />
             </div>
-
-            {note && (
-              <div className={`mb-4 text-center text-[9px] ${note.ok ? 'text-green-300' : 'text-red-300'}`}>{note.text}</div>
-            )}
-
-            {/* ---------- лобби: центр, куда возвращаются из всех разделов ---------- */}
-            {view === 'hub' && (
-              <div className="w-full">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {NPCS.map((n, i) => (
-                    <button key={n.id} onClick={() => go(n.id === 'elder' ? 'quests' : 'shop')} className="px-panel px-tile menu-in flex flex-col items-center gap-3 p-4" style={{ animationDelay: `${0.05 + i * 0.08}s` }}>
-                      <div className="floaty"><Sprite id={`n_${n.id}`} size={5} /></div>
-                      <div className="text-xs text-yellow-100">{n.name}</div>
-                      <div className="bubble text-[8px] leading-4 text-slate-200">{n.greet}</div>
-                      <div className="text-[9px] text-green-300">
-                        {n.id === 'elder'
-                          ? `Квесты: ${QUESTS.filter((q) => questDone(q, meta.totals) && !meta.claimed.includes(q.id)).length ? 'есть награда!' : 'поговорить'}`
-                          : `Магазин: ${meta.heroes.length + meta.weapons.length} куплено`}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                <button onClick={() => go('loadout')} className="px-panel px-tile menu-in mt-4 flex w-full items-center gap-4 p-4 text-left" style={{ animationDelay: '0.25s' }}>
-                  <div className="shrink-0"><Sprite id={`h_${hero.id}`} size={3} /></div>
-                  <div className="flex-1">
-                    <div className="text-[10px] text-yellow-100">Снаряжение: {hero.name} — {hero.title}</div>
-                    <div className="mt-2 text-[8px] text-slate-400">
-                      Второй слот: {meta.loadout.weapon ? WEAPONS.find((w) => w.id === meta.loadout.weapon)?.name : 'стандартный'} · нажмите, чтобы выбрать бойца и оружие
-                    </div>
-                  </div>
-                </button>
-
-                <div className="mt-8 flex flex-col items-center gap-3">
-                  <button className="px-btn menu-btn menu-btn-primary text-sm" onClick={start}>▶ В поход</button>
-                  <div className="text-[8px] text-slate-500">Монеты из похода приходят в кошелёк сразу после смерти или выхода</div>
-                </div>
-              </div>
-            )}
-
-            {/* ---------- квесты Старейшины ---------- */}
-            {view === 'quests' && (
-              <div className="w-full">
-                <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{NPCS[0].greet}</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {QUESTS.filter((q) => q.npc === 'elder').map((q) => <QuestCard key={q.id} q={q} t={meta.totals} claimed={meta.claimed.includes(q.id)} onClaim={() => apply(claimQuest(meta, q.id))} />)}
-                </div>
-                <p className="mb-3 mt-8 text-center text-[10px] text-orange-300">От Торговки Ивы</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {QUESTS.filter((q) => q.npc === 'merchant').map((q) => <QuestCard key={q.id} q={q} t={meta.totals} claimed={meta.claimed.includes(q.id)} onClaim={() => apply(claimQuest(meta, q.id))} />)}
-                </div>
-              </div>
-            )}
-
-            {/* ---------- магазин Торговки ---------- */}
-            {view === 'shop' && (
-              <div className="w-full">
-                <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{NPCS[1].greet}</p>
-                <div className="mb-3 text-[10px] text-orange-300">Бойцы</div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {HEROES.map((h) => {
-                    const owned = meta.heroes.includes(h.id);
-                    return (
-                      <div key={h.id} className="px-panel flex flex-col items-center p-3">
-                        <div className="flex h-[88px] items-end justify-center"><Sprite id={`h_${h.id}`} size={4} /></div>
-                        <div className="mt-2 text-[10px] text-yellow-100">{h.name}</div>
-                        <div className="mt-1 text-[8px] text-slate-400">{h.title}</div>
-                        <div className="mt-1 min-h-[24px] text-center text-[7px] leading-3 text-slate-400">{h.skillName}: {h.skillDesc}</div>
-                        <button
-                          disabled={owned}
-                          onClick={() => apply(buyHero(meta, h.id))}
-                          className={`mt-2 w-full border-2 px-2 py-1 text-[8px] ${owned ? 'border-slate-700 text-slate-500' : meta.wallet >= (h.price ?? 0) ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}
-                        >
-                          {owned ? 'куплен' : `${h.price ?? 0} 🪙`}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="mb-3 mt-8 text-[10px] text-orange-300">Оружие (станет вторым слотом в походе и будет падать из сундуков)</div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {WEAPONS.filter((w) => WEAPON_PRICES[w.id] !== undefined).map((w) => {
-                    const owned = meta.weapons.includes(w.id);
-                    const price = WEAPON_PRICES[w.id];
-                    return (
-                      <div key={w.id} className="px-panel flex flex-col items-center p-3" style={{ borderColor: RARITY_COLORS[w.rarity] }}>
-                        <div className="flex h-14 items-center justify-center"><Sprite id={`w_${w.id}`} size={3} /></div>
-                        <div className="mt-2 text-center text-[9px] leading-4" style={{ color: RARITY_COLORS[w.rarity] }}>{w.name}</div>
-                        <div className="mt-1 text-[7px] text-slate-500">{RARITY_NAMES[w.rarity]}</div>
-                        <div className="mt-2 text-center text-[7px] leading-3 text-slate-400">{w.desc}</div>
-                        <button
-                          disabled={owned}
-                          onClick={() => apply(buyWeapon(meta, w.id))}
-                          className={`mt-3 w-full border-2 px-2 py-1 text-[8px] ${owned ? 'border-slate-700 text-slate-500' : meta.wallet >= price ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}
-                        >
-                          {owned ? 'куплено' : `${price} 🪙`}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* ---------- снаряжение: боец и второй слот ---------- */}
-            {view === 'loadout' && (
-              <div className="w-full">
-                <div className="mb-3 text-[10px] text-orange-300">Боец</div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {HEROES.map((h) => {
-                    const owned = meta.heroes.includes(h.id);
-                    const sel = meta.loadout.hero === h.id;
-                    return (
-                      <button
-                        key={h.id}
-                        disabled={!owned}
-                        onClick={() => { setMeta((m) => setLoadout(m, h.id, m.loadout.weapon)); sfx('swap'); }}
-                        className={`px-panel px-tile flex flex-col items-center p-3 ${sel ? '!border-yellow-300' : owned ? 'opacity-80' : 'opacity-40 grayscale'}`}
-                      >
-                        <div className="flex h-[88px] items-end justify-center"><Sprite id={`h_${h.id}`} size={4} className={sel ? 'floaty' : ''} /></div>
-                        <div className="mt-3 text-xs text-yellow-100">{h.name}</div>
-                        <div className="mt-1 text-[8px] text-slate-400">{h.title}</div>
-                        {!owned && <div className="mt-2 text-[7px] text-orange-300">купить: {h.price} 🪙</div>}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="px-panel mt-6 grid gap-4 p-4 sm:grid-cols-[1fr_1fr]">
-                  <div>
-                    <div className="mb-2 text-sm text-yellow-200">{hero.name} — {hero.title}</div>
-                    <p className="mb-4 text-[9px] leading-5 text-slate-300">{hero.desc}</p>
-                    <Stat label="Здоровье" v={hero.hp} max={8} color="#e0463f" />
-                    <Stat label="Броня" v={hero.armor} max={8} color="#9fb3d1" />
-                    <Stat label="Энергия" v={hero.energy} max={300} color="#4aa8ff" />
-                    <Stat label="Скорость" v={hero.speed} max={100} color="#7bf0a0" />
-                    <div className="mt-3 text-[9px] text-green-300">✦ {hero.skillName} <span className="text-slate-500">({hero.skillCd}с)</span></div>
-                    <p className="mt-1 text-[8px] leading-4 text-slate-300">{hero.skillDesc}</p>
-                  </div>
-                  <div>
-                    <div className="mb-3 text-[10px] text-slate-400">Второй слот</div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        onClick={() => { setMeta((m) => setLoadout(m, m.loadout.hero, null)); sfx('click'); }}
-                        className={`px-panel px-tile p-2 text-[8px] ${meta.loadout.weapon === null ? '!border-yellow-300' : 'opacity-80'}`}
-                      >
-                        стандартное<br /><span className="text-slate-500">{WEAPONS.find((w) => w.id === hero.weapons[1])?.name ?? '—'}</span>
-                      </button>
-                      {meta.weapons.map((id) => {
-                        const w = WEAPONS.find((x) => x.id === id);
-                        if (!w) return null;
-                        const sel = meta.loadout.weapon === id;
-                        return (
-                          <button key={id} onClick={() => { setMeta((m) => setLoadout(m, m.loadout.hero, id)); sfx('swap'); }}
-                            className={`px-panel px-tile flex flex-col items-center p-2 ${sel ? '!border-yellow-300' : 'opacity-80'}`}>
-                            <Sprite id={`w_${id}`} size={2} />
-                            <span className="mt-1 text-center text-[7px]" style={{ color: RARITY_COLORS[w.rarity] }}>{w.name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {meta.weapons.length === 0 && <p className="mt-3 text-[8px] leading-4 text-slate-500">Купите оружие в магазине Торговки Ивы — и оно появится здесь.</p>}
-                  </div>
-                </div>
-              </div>
-            )}
 
             {view === 'arsenal' && (
               <div className="w-full">
@@ -478,15 +288,17 @@ export default function App() {
                   <li><b className="text-white">Мышь</b> — прицел, <b className="text-white">ЛКМ</b> — огонь (удерживайте)</li>
                   <li><b className="text-white">ПРОБЕЛ</b> — умение героя</li>
                   <li><b className="text-white">Q / ПКМ / колесо</b> — сменить оружие</li>
-                  <li><b className="text-white">E</b> — открыть сундук, взять оружие, войти в портал</li>
+                  <li><b className="text-white">E</b> — взять оружие, войти в портал</li>
                   <li><b className="text-white">Esc</b> — пауза, <b className="text-white">M</b> — звук</li>
                   <li>На телефоне: левый палец — ход, правый — прицел и стрельба</li>
                 </ul>
-                <p className="mb-3 text-yellow-200">Лобби и монеты</p>
+                <p className="mb-3 text-yellow-200">Лобби и валюта</p>
                 <ul className="mb-5 space-y-2 text-slate-300">
-                  <li>• Монеты из походов копятся в кошельке 🪙.</li>
-                  <li>• Старейшина Орм выдаёт квесты — за выполнение платит монетами.</li>
-                  <li>• Торговка Ива продаёт бойцов и оружие. Купленное оружие можно поставить во второй слот.</li>
+                  <li>• В комнате ходите WASD / стрелками или кликом. Подойдите к жителю и нажмите E (или кликните по нему).</li>
+                  <li>• Торговка Ива стоит за прилавком: бойцы и оружие покупаются за монеты 🪙, компаньоны — за кристаллы 💎.</li>
+                  <li>• Старейшина Орм стоит в глубине комнаты и выдаёт квесты: награды в 🪙 и иногда 💎.</li>
+                  <li>• Сундук — снаряжение: боец, второе оружие и компаньон. Портал — начать поход.</li>
+                  <li>• Кристаллы 💎 падают за убийство боссов (2) и победу (5).</li>
                 </ul>
                 <p className="mb-3 text-yellow-200">Как выжить</p>
                 <ul className="space-y-2 text-slate-300">
@@ -505,30 +317,6 @@ export default function App() {
             {view === 'settings' && <SettingsPanel onBack={toTitle} backLabel="← В меню" inline />}
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ квесты
-function QuestCard({ q, t, claimed, onClaim }: { q: { id: string; title: string; desc: string; goal: number; reward: number; progress: (t: Totals) => number }; t: Totals; claimed: boolean; onClaim: () => void }) {
-  const cur = Math.min(q.goal, q.progress(t));
-  const done = cur >= q.goal;
-  return (
-    <div className="px-panel flex flex-col gap-2 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-[10px] text-yellow-100">{q.title}</div>
-        <div className="text-[8px] text-orange-300">+{q.reward} 🪙</div>
-      </div>
-      <p className="text-[8px] leading-4 text-slate-300">{q.desc}</p>
-      <div className="h-3 border-2 border-black bg-black/50">
-        <div className="h-full bg-yellow-300" style={{ width: `${(cur / q.goal) * 100}%` }} />
-      </div>
-      <div className="flex items-center justify-between">
-        <span className="text-[8px] text-slate-400">{cur} / {q.goal}</span>
-        {claimed
-          ? <span className="text-[8px] text-slate-500">получено ✓</span>
-          : <button disabled={!done} onClick={onClaim} className={`border-2 px-2 py-1 text-[8px] ${done ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>{done ? 'Забрать' : 'в процессе'}</button>}
       </div>
     </div>
   );
@@ -626,26 +414,6 @@ function Slider({ label, value, onChange, onRelease, display }: { label: string;
         onPointerUp={() => onRelease?.()}
       />
       <div className="text-right text-[9px] text-yellow-100">{display}</div>
-    </div>
-  );
-}
-
-function Overlay({ children, dark }: { children: React.ReactNode; dark?: boolean }) {
-  return (
-    <div className={`absolute inset-0 z-20 flex items-center justify-center ${dark ? 'bg-black/70' : 'bg-black/55'}`} style={{ cursor: 'default' }}>
-      {children}
-    </div>
-  );
-}
-
-function Stat({ label, v, max, color }: { label: string; v: number; max: number; color: string }) {
-  return (
-    <div className="mb-2 flex items-center gap-2">
-      <div className="w-20 text-[8px] text-slate-400">{label}</div>
-      <div className="h-3 flex-1 border-2 border-black bg-black/50">
-        <div style={{ width: `${Math.min(100, (v / max) * 100)}%`, background: color }} className="h-full" />
-      </div>
-      <div className="w-8 text-right text-[8px] text-slate-300">{v}</div>
     </div>
   );
 }

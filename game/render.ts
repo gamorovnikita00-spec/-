@@ -351,6 +351,17 @@ function walkFrame(s: Spr, beat: number, blend: number): number {
   return 0;
 }
 
+function drawCompanion(ctx: CanvasRenderingContext2D, g: Game) {
+  const p = g.player;
+  const s = SPR['c_' + g.companion];
+  if (!s) return;
+  const a = g.time * 2.2;
+  const x = p.x + Math.cos(a) * 11;
+  const y = p.y - 6 + Math.sin(a * 2) * 2;
+  if (g.companion === 'wisp') glow(ctx, x, y, 8, '255,210,90', 0.45);
+  drawSpr(ctx, s, 0, x, y + s.h / 2, { flip: Math.cos(a) < 0 });
+}
+
 function drawPlayer(ctx: CanvasRenderingContext2D, g: Game) {
   const p = g.player;
   const s = SPR['h_' + p.hero.id];
@@ -385,6 +396,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, g: Game) {
   const alpha = baseAlpha * (blink ? 0.45 : 1);
   drawSpr(ctx, s, frame, p.x, bottom + bobY, { flip, alpha, flash: p.flash > 0.12, sx, sy });
   if (!aimUp && !dead) weapon();
+  // компаньон летает по орбите вокруг героя
+  if (g.companion && !dead) drawCompanion(ctx, g);
   // dual / buff indicator
   if (p.dual > 0) glow(ctx, p.x, p.y, 16, '255,200,60', 0.25);
   if (p.buff > 0) glow(ctx, p.x, p.y, 16, '120,255,160', 0.25);
@@ -925,7 +938,7 @@ function drawWeaponPanel(g: Game, c: CanvasRenderingContext2D, wx: number, wy: n
     c.arc(sx, sy, sr, -Math.PI / 2, -Math.PI / 2 + (p.skillCd / p.hero.skillCd) * Math.PI * 2); c.closePath(); c.fill();
   }
   c.strokeStyle = ready ? '#7bf0a0' : '#4a5070'; c.lineWidth = Math.max(2, S * 0.7); c.beginPath(); c.arc(sx, sy, sr, 0, Math.PI * 2); c.stroke();
-  const icon = { knight: '⚔', rogue: '»', wizard: '✦', engineer: '⚙' }[p.hero.id] || '★';
+  const icon = { knight: '⚔', rogue: '»', wizard: '✦', engineer: '⚙', paladin: '✚', hunter: '➶', berserker: '☠' }[p.hero.id] || '★';
   txt(c, icon, sx, sy + 1, Math.round(S * 8), ready ? '#fff' : '#889', 'center', false);
   txt(c, ready ? 'ПРОБЕЛ' : p.skillCd.toFixed(1), sx, sy + sr + 5 * S, Math.round(fs * 0.75), ready ? '#7bf0a0' : '#99a', 'center');
 

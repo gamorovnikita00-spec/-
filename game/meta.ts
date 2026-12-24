@@ -2,6 +2,7 @@
 // Всё хранится в localStorage. Логика — чистые функции, их проверяют тесты.
 import { HEROES } from './heroes';
 import { WEAPON_BY_ID } from './weapons';
+import { COMPANION_BY_ID } from './companions';
 import type { HeroDef } from './types';
 
 export const META_KEY = 'ember_meta_v1';
@@ -15,11 +16,13 @@ export interface Totals {
 }
 
 export interface Meta {
-  wallet: number;                  // монеты, которые можно потратить
+  wallet: number;                  // монеты 🪙 — оружие и бойцы
+  gems: number;                    // кристаллы 💎 — компаньоны (отдельная валюта)
+  companions: string[];            // купленные компаньоны
   heroes: string[];                // бойцы, которых можно выбрать (бесплатные + купленные)
   weapons: string[];               // купленное оружие для второго слота
   claimed: string[];               // id квестов, награда которых уже забрана
-  loadout: { hero: string; weapon: string | null };
+  loadout: { hero: string; weapon: string | null; companion: string | null };
   totals: Totals;
 }
 
@@ -30,7 +33,7 @@ export const WEAPON_PRICES: Record<string, number> = {
 
 export type NpcId = 'elder' | 'merchant';
 export interface Quest {
-  id: string; npc: NpcId; title: string; desc: string; goal: number; reward: number;
+  id: string; npc: NpcId; title: string; desc: string; goal: number; reward: number; gems?: number;
   progress: (t: Totals) => number;
 }
 
@@ -48,9 +51,9 @@ export const QUESTS: Quest[] = [
   { id: 'goblins40', npc: 'elder', title: 'Гоблиноборец', desc: 'Убить 40 гоблинов и лучников', goal: 40, reward: 120, progress: (t) => of(t, 'goblin', 'archer') },
   { id: 'floor4', npc: 'elder', title: 'Глубже', desc: 'Дойти до 4 этажа', goal: 4, reward: 150, progress: (t) => t.bestFloor },
   { id: 'slimeking', npc: 'elder', title: 'Король слизней', desc: 'Победить Короля слизней', goal: 1, reward: 200, progress: (t) => of(t, 'slimeKing') },
-  { id: 'win', npc: 'elder', title: 'Конец пути', desc: 'Пройти все этажи Глубин', goal: 1, reward: 400, progress: (t) => t.wins },
+  { id: 'win', npc: 'elder', title: 'Конец пути', desc: 'Пройти все этажи Глубин', goal: 1, reward: 400, gems: 10, progress: (t) => t.wins },
   { id: 'coins500', npc: 'merchant', title: 'Казна', desc: 'Заработать 500 монет всего', goal: 500, reward: 100, progress: (t) => t.coinsEarned },
-  { id: 'bosses3', npc: 'merchant', title: 'Охотник на боссов', desc: 'Победить боссов 3 раза', goal: 3, reward: 150, progress: (t) => of(t, 'slimeKing', 'lich') },
+  { id: 'bosses3', npc: 'merchant', title: 'Охотник на боссов', desc: 'Победить боссов 3 раза', goal: 3, reward: 150, gems: 3, progress: (t) => of(t, 'slimeKing', 'lich') },
 ];
 
 const knownHeroes = () => HEROES.map((h) => h.id);
@@ -63,10 +66,12 @@ export function weaponPrice(id: string): number { return WEAPON_PRICES[id] ?? 0;
 export function defaultMeta(): Meta {
   return {
     wallet: 0,
+    gems: 0,
+    companions: [],
     heroes: HEROES.filter((h) => !h.price).map((h) => h.id),
     weapons: [],
     claimed: [],
-    loadout: { hero: 'knight', weapon: null },
+    loadout: { hero: 'knight', weapon: null, companion: null },
     totals: { coinsEarned: 0, runs: 0, wins: 0, bestFloor: 0, killsBy: {} },
   };
 }
@@ -85,15 +90,20 @@ export function sanitizeMeta(raw: unknown): Meta {
   const hero = typeof lh === 'string' && heroes.includes(lh) ? lh : 'knight';
   const lw = r.loadout?.weapon;
   const weapon = typeof lw === 'string' && weapons.includes(lw) ? lw : null;
+  const companions = strs(r.companions, Object.keys(COMPANION_BY_ID));
+  const lc = r.loadout?.companion;
+  const companion = typeof lc === 'string' && companions.includes(lc) ? lc : null;
   const t = r.totals || {};
   const killsBy: Record<string, number> = {};
   if (t.killsBy && typeof t.killsBy === 'object') for (const [k, v] of Object.entries(t.killsBy)) killsBy[k] = num(v);
   return {
     wallet: num(r.wallet),
+    gems: num(r.gems),
+    companions,
     heroes,
     weapons,
     claimed: strs(r.claimed, QUESTS.map((q) => q.id)),
-    loadout: { hero, weapon },
+    loadout: { hero, weapon, companion },
     totals: {
       coinsEarned: num(t.coinsEarned), runs: num(t.runs), wins: num(t.wins), bestFloor: num(t.bestFloor), killsBy,
     },
@@ -130,7 +140,20 @@ export function buyWeapon(m: Meta, id: string): Result {
 export function setLoadout(m: Meta, hero: string, weapon: string | null): Meta {
   const h = m.heroes.includes(hero) ? hero : m.loadout.hero;
   const w = weapon && m.weapons.includes(weapon) ? weapon : null;
-  return { ...m, loadout: { hero: h, weapon: w } };
+  return { ...m, loadout: { ...m.loadout, hero: h, weapon: w } };
+}
+
+export function setCompanion(m: Meta, id: string | null): Meta {
+  const c = id && m.companions.includes(id) ? id : null;
+  return { ...m, loadout: { ...m.loadout, companion: c } };
+}
+
+export function buyCompanion(m: Meta, id: string): Result {
+  const c = COMPANION_BY_ID[id];
+  if (!c) return { ok: false, error: 'Такого компаньона нет' };
+  if (m.companions.includes(id)) return { ok: false, error: 'Уже куплен' };
+  if (m.gems < c.price) return { ok: false, error: `Не хватает кристаллов: нужно ${c.price} 💎` };
+  return { ok: true, msg: `${c.name} теперь с вами`, meta: { ...m, gems: m.gems - c.price, companions: [...m.companions, id] } };
 }
 
 export function questDone(q: Quest, t: Totals): boolean { return q.progress(t) >= q.goal; }
@@ -140,7 +163,9 @@ export function claimQuest(m: Meta, id: string): Result {
   if (!q) return { ok: false, error: 'Нет такого квеста' };
   if (m.claimed.includes(id)) return { ok: false, error: 'Награда уже получена' };
   if (!questDone(q, m.totals)) return { ok: false, error: 'Квест ещё не выполнен' };
-  return { ok: true, msg: `+${q.reward} монет`, meta: { ...m, wallet: m.wallet + q.reward, claimed: [...m.claimed, id] } };
+  const gems = q.gems ?? 0;
+  const msg = gems ? `+${q.reward} 🪙 и +${gems} 💎` : `+${q.reward} 🪙`;
+  return { ok: true, msg, meta: { ...m, wallet: m.wallet + q.reward, gems: m.gems + gems, claimed: [...m.claimed, id] } };
 }
 
 // начало похода — считаем его в статистике
@@ -154,9 +179,13 @@ export function bankRun(m: Meta, d: { coins: number; killsBy: Record<string, num
   const killsBy = { ...m.totals.killsBy };
   for (const [k, v] of Object.entries(d.killsBy)) killsBy[k] = (killsBy[k] || 0) + Math.max(0, v);
   const coins = Math.max(0, d.coins);
+  // кристаллы: 2 за каждого босса в этом походе и 5 за победу
+  const bosses = Math.max(0, d.killsBy.slimeKing || 0) + Math.max(0, d.killsBy.lich || 0);
+  const gems = bosses * 2 + (d.won ? 5 : 0);
   return {
     ...m,
     wallet: m.wallet + coins,
+    gems: m.gems + gems,
     totals: {
       ...m.totals,
       coinsEarned: m.totals.coinsEarned + coins,
@@ -168,6 +197,9 @@ export function bankRun(m: Meta, d: { coins: number; killsBy: Record<string, num
 }
 
 // Герой для похода: выбранный боец, во второй слот — выбранное купленное оружие.
+// компаньон для похода (или null)
+export function runCompanion(m: Meta): string | null { return m.loadout.companion; }
+
 export function runHero(m: Meta): HeroDef {
   const base = heroDef(m.loadout.hero) ?? HEROES[0];
   const w2 = m.loadout.weapon ?? base.weapons[1];
