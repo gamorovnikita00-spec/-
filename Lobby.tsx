@@ -9,9 +9,12 @@ import {
   NPCS, QUESTS, WEAPON_PRICES, buyHero, buyWeapon, buyCompanion, buyCosmetic, toggleCosmetic, cosmeticList, claimQuest, questDone, setLoadout, setCompanion,
   type Meta, type Result, type Totals,
 } from './game/meta';
+import { RARITIES, RARITY_BY_ID, CHEST_POOL, CHEST_PRICE } from './game/rarity';
+import { WHEEL_PRIZES, wheelReadyIn, formatWait } from './game/wheel';
+import { openChest, spinWheel } from './game/meta';
 import { Overlay, Sprite, Stat } from './ui';
 
-type Dialog = 'elder' | 'merchant' | 'smith' | null;
+type Dialog = 'elder' | 'merchant' | 'smith' | 'chest' | 'wheel' | null;
 
 export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFloor, setStartFloor }: {
   meta: Meta;
@@ -128,7 +131,7 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFlo
           <div className="px-panel pop max-h-[92vh] w-[760px] max-w-[96vw] overflow-y-auto p-5" style={{ cursor: 'default' }}>
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="text-[11px] text-yellow-200">
-                {dialog === 'elder' ? NPCS[0].name : dialog === 'merchant' ? NPCS[1].name : 'Снаряжение'}
+                {dialog === 'elder' ? NPCS[0].name : dialog === 'merchant' ? NPCS[1].name : dialog === 'chest' ? 'Сундуки с бойцами' : dialog === 'wheel' ? 'Колесо фортуны' : 'Снаряжение'}
               </div>
               <button className="px-btn alt text-[9px]" onClick={() => setDialog(null)}>✕ Закрыть</button>
             </div>
@@ -136,6 +139,8 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFlo
             {dialog === 'elder' && <QuestsPanel meta={meta} act={act} />}
             {dialog === 'merchant' && <ShopPanel meta={meta} act={act} />}
             {dialog === 'smith' && <LoadoutPanel meta={meta} setMeta={setMeta} />}
+            {dialog === 'chest' && <ChestPanel meta={meta} act={act} />}
+            {dialog === 'wheel' && <WheelPanel meta={meta} act={act} />}
           </div>
         </Overlay>
       )}
@@ -198,13 +203,14 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
         <>
           <div className="mb-3 text-[10px] text-orange-300">Бойцы</div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {HEROES.map((h) => {
+            {HEROES.filter((h) => h.source === 'shop').map((h) => {
               const owned = meta.heroes.includes(h.id);
               return (
                 <div key={h.id} className="px-panel flex flex-col items-center p-3">
                   <div className="flex h-[88px] items-end justify-center"><Sprite id={`h_${h.id}`} size={4} /></div>
                   <div className="mt-2 text-[10px] text-yellow-100">{h.name}</div>
                   <div className="mt-1 text-[8px] text-slate-400">{h.title}</div>
+                  <RarityTag rarity={h.rarity} />
                   <div className="mt-1 min-h-[24px] text-center text-[7px] leading-3 text-slate-400">{h.skillName}: {h.skillDesc}</div>
                   <button disabled={owned} onClick={() => act(buyHero(meta, h.id))}
                     className={`mt-2 w-full border-2 px-2 py-1 text-[8px] ${owned ? 'border-slate-700 text-slate-500' : meta.wallet >= (h.price ?? 0) ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
@@ -314,7 +320,8 @@ function LoadoutPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) =>
               <div className="flex h-[88px] items-end justify-center"><Sprite id={`h_${h.id}`} size={4} className={sel ? 'floaty' : ''} /></div>
               <div className="mt-3 text-xs text-yellow-100">{h.name}</div>
               <div className="mt-1 text-[8px] text-slate-400">{h.title}</div>
-              {!owned && <div className="mt-2 text-[7px] text-orange-300">купить у Ивы: {h.price} 🪙</div>}
+              <RarityTag rarity={h.rarity} />
+              {!owned && <div className="mt-2 text-[7px] text-orange-300">{h.source === 'shop' ? `купить у Ивы: ${h.price} 🪙` : 'выпадает из сундуков'}</div>}
             </button>
           );
         })}
@@ -378,3 +385,102 @@ function LoadoutPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) =>
   );
 }
 
+// ------------------------------------------------------------------ редкость бойца: цветная подпись
+function RarityTag({ rarity }: { rarity: keyof typeof RARITY_BY_ID }) {
+  const r = RARITY_BY_ID[rarity];
+  return <div className="mt-1 text-[7px]" style={{ color: r.color }}>{r.name}</div>;
+}
+
+// ------------------------------------------------------------------ сундуки: бойцы за 🪙, шансы по редкости
+function ChestPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
+  const [drop, setDrop] = useState<{ heroId: string; rarity: keyof typeof RARITY_BY_ID; refund: number } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const can = meta.wallet >= CHEST_PRICE && !opening;
+  const open = () => {
+    const r = openChest(meta);
+    if (!r.ok) { act(r); return; }
+    setOpening(true);
+    sfx('click', 0.8);
+    // короткая «прокрутка» перед показом результата
+    setTimeout(() => { act(r); setDrop(r.drop); setOpening(false); sfx('pick'); }, 700);
+  };
+  const dropHero = drop ? HEROES.find((h) => h.id === drop.heroId) : undefined;
+  return (
+    <div>
+      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">Сундук стоит {CHEST_PRICE} 🪙. Внутри — боец одной из редкостей. Повтор возвращает монеты.</p>
+      <div className="px-panel mb-5 flex flex-col items-center gap-3 p-4">
+        <div className="flex h-[88px] items-center justify-center text-4xl">
+          {opening ? <span className="floaty text-yellow-200">?</span>
+            : dropHero && drop ? <Sprite id={`h_${dropHero.id}`} size={4} /> : <span className="text-slate-500">🎁</span>}
+        </div>
+        {dropHero && drop && !opening && (
+          <div className="text-center">
+            <div className="text-[11px]" style={{ color: RARITY_BY_ID[drop.rarity].color }}>{RARITY_BY_ID[drop.rarity].name}: {dropHero.name} — {dropHero.title}</div>
+            {drop.refund > 0 && <div className="mt-1 text-[8px] text-orange-300">повтор: +{drop.refund} 🪙</div>}
+          </div>
+        )}
+        <button disabled={!can} onClick={open}
+          className={`border-2 px-4 py-2 text-[9px] ${can ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
+          {opening ? 'Открываем…' : `Открыть · ${CHEST_PRICE} 🪙`}
+        </button>
+      </div>
+      <div className="mb-3 text-[10px] text-orange-300">Шансы редкости</div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {RARITIES.map((r) => {
+          const names = CHEST_POOL.filter((h) => h.rarity === r.id).map((h) => h.name).join(', ');
+          return (
+            <div key={r.id} className="px-panel p-2 text-[8px] leading-4">
+              <div style={{ color: r.color }}>{r.name} · {r.weight}%</div>
+              <div className="text-slate-400">{names || '—'}</div>
+              <div className="text-slate-500">повтор: +{r.dupe} 🪙</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ колесо фортуны: одно бесплатное вращение в час
+const WHEEL_COLORS = ['#6e2b4a', '#7a5a22', '#24606a', '#4a2a72', '#2e5a2e', '#6a2a2a', '#2a4a7a'];
+function WheelPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  const [angle, setAngle] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const left = wheelReadyIn(meta.wheelAt, now);
+  const slice = 360 / WHEEL_PRIZES.length;
+  const spin = () => {
+    const r = spinWheel(meta, Date.now());
+    if (!r.ok) { act(r); return; }
+    setSpinning(true);
+    // крутим несколько оборотов и останавливаем стрелку на выигранном секторе
+    const center = r.index * slice + slice / 2;
+    const base = Math.ceil(angle / 360) * 360;
+    setAngle(base + 1440 + (360 - center));
+    setTimeout(() => { act(r); setSpinning(false); sfx('pick'); }, 3200);
+  };
+  const gradient = `conic-gradient(${WHEEL_COLORS.map((c, i) => `${c} ${i * (100 / WHEEL_COLORS.length)}% ${(i + 1) * (100 / WHEEL_COLORS.length)}%`).join(', ')})`;
+  return (
+    <div>
+      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">Одно бесплатное вращение в час. Призы — монеты 🪙.</p>
+      <div className="relative mx-auto mb-4 h-[200px] w-[200px]">
+        <div className="absolute left-1/2 -top-2 z-10 -translate-x-1/2 text-[14px] text-yellow-300">▼</div>
+        <div className="h-full w-full rounded-full border-4 border-[#3a2a18]"
+          style={{ background: gradient, transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 3.2s cubic-bezier(0.2, 0.7, 0.1, 1)' : 'none' }} />
+      </div>
+      <div className="flex flex-col items-center gap-2">
+        <div className="text-[9px] text-slate-300">
+          {left > 0 ? `Следующее бесплатное вращение через ${formatWait(left)}` : 'Бесплатное вращение готово!'}
+        </div>
+        <button disabled={left > 0 || spinning} onClick={spin}
+          className={`border-2 px-4 py-2 text-[9px] ${left <= 0 && !spinning ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
+          {spinning ? 'Крутится…' : 'Крутить'}
+        </button>
+      </div>
+      <div className="mt-5 text-center text-[8px] leading-5 text-slate-400">
+        {WHEEL_PRIZES.map((p) => `${p.coins} 🪙 (${p.weight}%)`).join(' · ')}
+      </div>
+    </div>
+  );
+}

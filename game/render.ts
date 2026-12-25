@@ -1030,7 +1030,7 @@ function drawWeaponPanel(g: Game, c: CanvasRenderingContext2D, wx: number, wy: n
     c.arc(sx, sy, sr, -Math.PI / 2, -Math.PI / 2 + (p.skillCd / p.hero.skillCd) * Math.PI * 2); c.closePath(); c.fill();
   }
   c.strokeStyle = ready ? '#7bf0a0' : '#4a5070'; c.lineWidth = Math.max(2, S * 0.7); c.beginPath(); c.arc(sx, sy, sr, 0, Math.PI * 2); c.stroke();
-  const icon = { knight: '⚔', rogue: '»', wizard: '✦', engineer: '⚙', paladin: '✚', hunter: '➶', berserker: '☠' }[p.hero.id] || '★';
+  const icon = { knight: '⚔', rogue: '»', wizard: '✦', engineer: '⚙', paladin: '✚', hunter: '➶', berserker: '☠', raven: '↯', thunder: 'ϟ', aurel: '⧗' }[p.hero.id] || '★';
   txt(c, icon, sx, sy + 1, Math.round(S * 8), ready ? '#fff' : '#889', 'center', false);
   txt(c, ready ? 'ПРОБЕЛ' : p.skillCd.toFixed(1), sx, sy + sr + 5 * S, Math.round(fs * 0.75), ready ? '#7bf0a0' : '#99a', 'center');
 

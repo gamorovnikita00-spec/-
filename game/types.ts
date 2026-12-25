@@ -50,6 +50,7 @@ export interface Player {
   aim: number; face: 1 | -1; walkT: number; moving: boolean;
   // анимация: фаза шага идёт от пройденного пути, blend плавно гасит походку на остановке
   rageT: number; // берсерк: сколько секунд ещё действует ярость
+  rateT: number; // ворон: сколько секунд ещё действует ускорение стрельбы
   walkPhase: number; walkBlend: number; idleT: number; turnT: number; stepParity: number;
   bobY: number; scaleX: number; scaleY: number; animFrame: number; squashT: number; hurtT: number;
   trail: { x: number; y: number; t: number }[]; deathT: number;
@@ -67,8 +68,12 @@ export interface Player {
 export interface HeroDef {
   id: string; name: string; title: string; desc: string; skillName: string; skillDesc: string; skillCd: number;
   hp: number; armor: number; energy: number; speed: number; weapons: [string, string | null]; color: string;
-  price?: number; // 0 или нет — доступен сразу, иначе покупается в магазине лобби
+  price?: number; // цена в 🪙 для источника 'shop'
+  rarity: Rarity;
+  source: 'free' | 'shop' | 'chest'; // free — с начала игры, shop — магазин за 🪙, chest — только из сундуков
 }
+
+export type Rarity = 'common' | 'rare' | 'epic' | 'mythic' | 'legendary';
 
 export interface Pickup { x: number; y: number; vx: number; vy: number; type: 'coin' | 'energy' | 'heart' | 'armor'; val: number; t: number }
 export interface WeaponDrop { x: number; y: number; def: WeaponDef; t: number }

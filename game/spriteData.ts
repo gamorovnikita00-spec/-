@@ -432,7 +432,34 @@ export const COMPANION_SPRITES: Record<string, SpriteSrc> = {
   owl: { w: 7, frames: [['.oo.oo.', 'oYkoYko', 'oYYoYYo', 'ooooooo', '.ooooo.', '..o.o..']], pal: { o: '#a0643a', Y: '#ffe14a', k: '#1d1a14' } },
 };
 
-export const HERO_SPRITES: Record<string, SpriteSrc> = { knight, rogue, wizard, engineer, paladin, hunter, berserker };
+// Ворон (эпический): тёмный плащ с капюшоном
+const raven = humanoid(
+  [
+    '..dddd..', '.dddddd.', '.dsksksd', '.dsssdd.', '..ssss..', '..eeee..',
+    '.ddddddd', '.ddeedd.', 'ddddddd.', 'dddddddd', '.dddddd.', '..dddd..',
+  ],
+  { d: '#2c3f66', s: '#e0c3a0', k: '#0d1020', e: '#1a2238' },
+);
+
+// Грон (мифический): синий маг бури с жёлтой молнией на груди
+const thunder = humanoid(
+  [
+    '..hhhh..', '.hhhhhh.', '.hsksksh', '.hssssh.', '..ssss..', '.yyyyyy.',
+    '.bbbbbb.', 'bbbbbbbb', 'bbbbbbbb', 'bbbyybbb', 'bbbbbbbb', '.bbbbbb.',
+  ],
+  { h: '#3a5a9a', s: '#e8d2b0', k: '#101a30', y: '#ffe36b', b: '#2f7fd6' },
+);
+
+// Аврелия (легендарный): золотой доспех, белая накидка
+const aurel = humanoid(
+  [
+    '..gggg..', '.gGGGGg.', '.gsksksg', '.gssssg.', '..ssss..', '.GgGGgG.',
+    '.wwwwww.', 'wwwwwwww', 'wwgwwgww', 'wwwwwwww', '.wwwwww.', '..gggg..',
+  ],
+  { g: '#c99a2e', G: '#ffd966', s: '#f2d6b8', k: '#1d1608', w: '#f0f0f8' },
+);
+
+export const HERO_SPRITES: Record<string, SpriteSrc> = { knight, rogue, wizard, engineer, paladin, hunter, berserker, raven, thunder, aurel };
 // ---------- НОВЫЕ ВРАГИ И БОСС (варианты с собственным рисунком) ----------
 // Гоблин-громила: шлем, плечи, кожаный доспех
 const goblinBrute = humanoid(

@@ -4,7 +4,9 @@ import { HEROES } from './heroes';
 import { WEAPON_BY_ID } from './weapons';
 import { COMPANION_BY_ID } from './companions';
 import { COSMETIC_BY_ID, COSMETICS, type Cosmetic } from './cosmetics';
-import type { HeroDef } from './types';
+import type { HeroDef, Rarity } from './types';
+import { CHEST_POOL, CHEST_PRICE, RARITY_BY_ID, rollChestHero } from './rarity';
+import { WHEEL_PRIZES, rollWheel, wheelReadyIn, formatWait } from './wheel';
 
 export const META_KEY = 'ember_meta_v1';
 
@@ -27,6 +29,7 @@ export interface Meta {
   claimed: string[];               // id квестов, награда которых уже забрана
   loadout: { hero: string; weapon: string | null; companion: string | null; trail: string | null; tracer: string | null };
   totals: Totals;
+  wheelAt: number;                 // время последнего бесплатного вращения колеса (мс), 0 — ещё не крутили
 }
 
 // цены оружия, бойцы — поле price в heroes.ts
@@ -73,11 +76,12 @@ export function defaultMeta(): Meta {
     sparks: 0,
     cosmetics: [],
     companions: [],
-    heroes: HEROES.filter((h) => !h.price).map((h) => h.id),
+    heroes: HEROES.filter((h) => h.source === 'free').map((h) => h.id),
     weapons: [],
     claimed: [],
     loadout: { hero: 'knight', weapon: null, companion: null, trail: null, tracer: null },
     totals: { coinsEarned: 0, runs: 0, wins: 0, bestFloor: 0, killsBy: {} },
+    wheelAt: 0,
   };
 }
 
@@ -119,6 +123,7 @@ export function sanitizeMeta(raw: unknown): Meta {
     totals: {
       coinsEarned: num(t.coinsEarned), runs: num(t.runs), wins: num(t.wins), bestFloor: num(t.bestFloor), killsBy,
     },
+    wheelAt: num(r.wheelAt),
   };
 }
 
@@ -134,6 +139,7 @@ export type Result = { ok: true; meta: Meta; msg: string } | { ok: false; error:
 export function buyHero(m: Meta, id: string): Result {
   const h = heroDef(id);
   if (!h) return { ok: false, error: 'Такого бойца нет' };
+  if (h.source !== 'shop') return { ok: false, error: 'Этот боец выпадает из сундуков' };
   if (m.heroes.includes(id)) return { ok: false, error: 'Уже куплен' };
   const price = h.price ?? 0;
   if (m.wallet < price) return { ok: false, error: `Не хватает монет: нужно ${price}` };
@@ -242,4 +248,41 @@ export function runHero(m: Meta): HeroDef {
   const base = heroDef(m.loadout.hero) ?? HEROES[0];
   const w2 = m.loadout.weapon ?? base.weapons[1];
   return { ...base, weapons: [base.weapons[0], w2] };
+}
+
+// ---- сундуки за 🪙 и колесо фортуны ----
+
+export type ChestResult =
+  | { ok: true; meta: Meta; msg: string; drop: { heroId: string; rarity: Rarity; refund: number } }
+  | { ok: false; error: string };
+
+// Открывает сундук: боец из пула, повтор возвращает монеты по редкости
+export function openChest(m: Meta, rnd: () => number = Math.random): ChestResult {
+  if (m.wallet < CHEST_PRICE) return { ok: false, error: `Не хватает монет: нужно ${CHEST_PRICE}` };
+  const roll = rollChestHero(CHEST_POOL, rnd);
+  if (!roll) return { ok: false, error: 'В сундуках пока нет бойцов' };
+  const owned = m.heroes.includes(roll.hero.id);
+  const refund = owned ? RARITY_BY_ID[roll.rarity].dupe : 0;
+  const msg = owned
+    ? `${roll.hero.name} уже в отряде: +${refund} 🪙`
+    : `${roll.hero.name} присоединился к отряду`;
+  return {
+    ok: true,
+    msg,
+    drop: { heroId: roll.hero.id, rarity: roll.rarity, refund },
+    meta: { ...m, wallet: m.wallet - CHEST_PRICE + refund, heroes: owned ? m.heroes : [...m.heroes, roll.hero.id] },
+  };
+}
+
+export type WheelResult =
+  | { ok: true; meta: Meta; msg: string; index: number; coins: number }
+  | { ok: false; error: string };
+
+// Бесплатное вращение раз в час
+export function spinWheel(m: Meta, now: number = Date.now(), rnd: () => number = Math.random): WheelResult {
+  const left = wheelReadyIn(m.wheelAt, now);
+  if (left > 0) return { ok: false, error: `Следующее вращение через ${formatWait(left)}` };
+  const index = rollWheel(rnd);
+  const coins = WHEEL_PRIZES[index].coins;
+  return { ok: true, index, coins, msg: `+${coins} 🪙`, meta: { ...m, wallet: m.wallet + coins, wheelAt: now } };
 }
