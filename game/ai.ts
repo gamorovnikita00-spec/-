@@ -376,6 +376,26 @@ function ashWall(g: Game, e: Enemy, gap: number) {
   sfx('shoot2', 0.5);
 }
 
+// охрана финального босса: при смене фазы рядом появляются огры с удвоенным здоровьем (не больше 4 живых)
+function finalGuards(g: Game, e: Enemy, n: number) {
+  const room = g.level.rooms[e.room];
+  if (!room) return;
+  const alive = g.enemies.filter((x) => !x.dead && x.room === e.room && x.def.id === 'ogre').length;
+  const k = Math.min(n, Math.max(0, 4 - alive));
+  for (let i = 0; i < k; i++) {
+    let pos: { x: number; y: number } | null = null;
+    for (let t = 0; t < 14 && !pos; t++) {
+      const a = (i / Math.max(1, k)) * TAU + t * 0.7 + Math.random() * 0.3;
+      const x = e.x + Math.cos(a) * 64; const y = e.y + Math.sin(a) * 64;
+      if (!g.boxBlocked(x, y, 8) && g.roomAt(x, y) === room) pos = { x, y };
+    }
+    if (!pos) pos = g.freeSpot(room, 0, 3);
+    const o = g.spawnEnemy('ogre', pos.x, pos.y, e.room);
+    o.spawn = 0.8; o.hp *= 2; o.maxHp *= 2;
+    g.pfx(pos.x, pos.y, 10, '#ff7a2a', 70, 0.4, 2, 0, true);
+  }
+}
+
 function bossFinal(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
   const frac = e.hp / e.maxHp;
   const phase = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
@@ -393,6 +413,7 @@ function bossFinal(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
   if (phase !== e.phase && e.st !== 'phase') {
     e.phase = phase; e.st = 'phase'; e.stT = 1.4; e.mx = 0; e.my = 0;
     g.banner = { text: FINAL_PHASE_NAMES[phase - 1].toUpperCase(), sub: `Фаза ${phase} из 3`, t: 2.6 };
+    finalGuards(g, e, phase === 3 ? 3 : 2);
     g.shake(8); sfx('boss'); g.pfx(e.x, e.y, 30, '#ff7a2a', 120, 0.6, 2, 0, true);
   }
 

@@ -309,6 +309,11 @@ import { done } from './stub';
   fb.hp = fb.maxHp * 0.6; tick(2);
   check('below 66% -> phase 2 with a pause', fb.phase === 2 && fb.st === 'phase' && fb.invuln === true, { phase: fb.phase, st: fb.st });
   check('phase 2 banner shows its name', g.banner?.text === 'ОГНЕННЫЙ ПРИЛИВ', { banner: g.banner });
+  {
+    const guards = g.enemies.filter((x: any) => !x.dead && x.room === fb.room && x.def.id === 'ogre');
+    const base = g.spawnEnemy('ogre', 0, 0, fb.room); const baseHp = base.maxHp / 2; base.dead = true;
+    check('phase 2 summons 2 tanky ogres near the boss', guards.length === 2 && guards.every((x: any) => x.maxHp >= baseHp * 2 - 1 && Math.hypot(x.x - fb.x, x.y - fb.y) < 120), { n: guards.length });
+  }
   tick(120);
   check('pause ends, boss attacks again', fb.st !== 'phase' && fb.invuln === false, { st: fb.st });
   fb.hp = fb.maxHp * 0.2; tick(2);
