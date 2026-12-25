@@ -4,7 +4,7 @@ import { ENEMIES, SPAWNABLE } from './enemies';
 import { WEAPON_BY_ID, mkWeapon, rollWeapon, type WeaponDef, type WeaponInst } from './weapons';
 import { HEROES, PERKS, WEAPON_BUFFS, type Perk } from './heroes';
 import { COSMETIC_BY_ID } from './cosmetics';
-import { runAI } from './ai';
+import { runAI, FINAL_PHASE_NAMES } from './ai';
 import { drawGame } from './render';
 import { sfx, initAudio, setMusic, musicTick } from './audio';
 import { getSettings } from './settings';
@@ -82,7 +82,7 @@ export class Game {
   fireRings: { x: number; y: number; t: number; cd: number }[] = []; // огненные кольца финального босса: жгут, если наступить
   tracerId: string | null = null;
 
-  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null; cosmetics?: { trail?: string | null; tracer?: string | null } } = {}) {
+  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null; cosmetics?: { trail?: string | null; tracer?: string | null }; startFloor?: number } = {}) {
     this.cv = cv; this.ui = ui; this.cb = cb;
     this.ctx = cv.getContext('2d')!;
     this.uctx = ui.getContext('2d')!;
@@ -98,7 +98,8 @@ export class Game {
     this.tracerId = tc && tc.kind === 'tracer' ? tc.id : null;
     this.touch.on = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     this.resize();
-    this.loadFloor(1);
+    // старт с выбранного в лобби этажа (не выше уже пройденных)
+    this.loadFloor(Math.max(1, Math.min(WIN_FLOOR, Math.floor(opts.startFloor ?? 1))));
     this.attach();
   }
 
@@ -1226,7 +1227,7 @@ export class Game {
     const inside = this.roomAt(p.x, p.y, 10);
     if (inside && !inside.visited) inside.visited = true;
     this.curRoom = this.nearRoom(p.x, p.y);
-    if (inside && inside.state === 'idle' && (inside.type === 'combat' || inside.type === 'boss')) {
+    if (inside && inside.state === 'idle' && (inside.type === 'combat' || inside.type === 'boss' || inside.type === 'trial')) {
       inside.state = 'active';
       inside.delay = 0.7;
       if (inside.trial) {
@@ -1290,7 +1291,9 @@ export class Game {
       const b = this.spawnEnemy(id, (r.x + r.w / 2) * T, (r.y + r.h / 2 - 3) * T, r.id);
       b.spawn = 1.2;
       this.boss = b;
-      this.banner = { text: ENEMIES[id].name.toUpperCase(), sub: 'БОСС', t: 3 };
+      this.banner = id === 'finalBoss'
+        ? { text: 'ФИНАЛЬНЫЙ БОСС', sub: `Фаза 1 · ${FINAL_PHASE_NAMES[0]}`, t: 3.5 }
+        : { text: ENEMIES[id].name.toUpperCase(), sub: 'БОСС', t: 3 };
       return;
     }
     const f = this.floor;

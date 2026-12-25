@@ -529,9 +529,20 @@ const finalBoss: SpriteSrc = {
   pal: { k: '#120c10', d: '#2a2230', D: '#5a4d60', a: '#6e6a70', A: '#b8b2b0', e: '#ffe14a', E: '#ff6a2a', f: '#ffb040', F: '#ff5a1a', r: '#ff3a1a' },
 };
 
+// падающий метеорит (10 px): раскалённая порода, видна при падении на пол
+const meteor: SpriteSrc = {
+  w: 10,
+  frames: [[
+    '...kkkk...', '..kRrrRk..', '.kRrroork.', 'kRroyyoRrk', 'kroyyywoRk',
+    'kroywwyork', 'kRroyyorRk', '.kRrrooRk.', '..kRrrRk..', '...kkkk...',
+  ]],
+  pal: { k: '#1a0c08', R: '#3a1c12', r: '#5a2e1e', o: '#ff7a2a', y: '#ffb040', w: '#fff4c0' },
+  outline: null,
+};
+
 export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich, goblinBrute, boneArcher, bloodBat, frostMage, boarTusker, ogreGuard, boneKing, ogreTyrant, finalBoss };
 export const PROP_SPRITES: Record<string, SpriteSrc> = {
-  crate, barrel, pillar, heart,
+  crate, barrel, pillar, heart, meteor,
   chest0: chest('#a8743a', '#7a5028', '#ffd23f'),
   chest1: chest('#8aa0c8', '#5a6e96', '#e8f0ff'),
   chest2: chest('#c9a04a', '#8a6a24', '#ff6a3a'),

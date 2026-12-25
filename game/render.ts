@@ -67,6 +67,16 @@ function drawSpr(ctx: CanvasRenderingContext2D, s: Spr, frame: number, cx: numbe
   ctx.drawImage(c, -s.w / 2, -s.h + s.pad);
   ctx.restore();
 }
+// падающий метеорит финального босса: летит сверху к метке на полу, тень растёт
+function drawMeteor(ctx: CanvasRenderingContext2D, m: { x: number; y: number; t: number; max?: number }) {
+  const s = SPR.p_meteor;
+  if (!s) return;
+  const max = m.max ?? 1;
+  const p = Math.min(1, Math.max(0, 1 - m.t / max)); // 0 — метка, 1 — удар
+  const fall = (1 - p) * (1 - p) * 180;
+  shadow(ctx, m.x, m.y, 8 + 8 * p, 0.25 + 0.75 * p);
+  drawSpr(ctx, s, 0, m.x, m.y - fall + 5, { alpha: 0.5 + 0.5 * p });
+}
 function drawWeapon(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, ang: number, pivot: [number, number], opts: { flash?: boolean; scale?: number; tint?: string } = {}) {
   const s = SPR['w_' + key];
   if (!s) return;
@@ -169,6 +179,7 @@ export function drawGame(g: Game) {
   for (const k of g.pickups) if (vis(k.x, k.y)) items.push({ y: k.y, f: () => drawPickup(ctx, k, g) });
   for (const t of g.turrets) items.push({ y: t.y + 4, f: () => drawTurret(ctx, t, g) });
   for (const e of g.enemies) if (vis(e.x, e.y, 40)) items.push({ y: e.y + e.r + (e.def.boss ? 0 : 0), f: () => drawEnemy(ctx, e, g) });
+  for (const e of g.enemies) for (const m of e.pend) if (m.kind === 'meteor' && vis(m.x, m.y, 40)) items.push({ y: m.y + 6, f: () => drawMeteor(ctx, m) });
   if (g.state !== 'dead') items.push({ y: g.player.y + 5, f: () => drawPlayer(ctx, g) });
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.f();
@@ -959,11 +970,12 @@ function drawMinimap(g: Game, c: CanvasRenderingContext2D, w: number, S: number)
     const cur = g.curRoom === r;
     c.fillStyle = r.visited ? (r.state === 'active' ? '#8a2a2a' : cur ? '#5a6290' : '#3a4062') : '#1e2236';
     c.fillRect(x, y, r.w * sc, r.h * sc);
-    c.strokeStyle = cur ? '#ffd23f' : r.type === 'boss' ? '#e0463f' : r.type === 'treasure' ? '#ffb02e' : '#6a7298';
+    c.strokeStyle = cur ? '#ffd23f' : r.type === 'boss' ? '#e0463f' : r.type === 'treasure' ? '#ffb02e' : r.type === 'trial' ? '#7ad7c4' : '#6a7298';
     c.lineWidth = Math.max(1, S * 0.5);
     c.strokeRect(x, y, r.w * sc, r.h * sc);
     if (r.type === 'boss') { c.fillStyle = '#e0463f'; c.fillRect(x + r.w * sc / 2 - S, y + r.h * sc / 2 - S, 2 * S, 2 * S); }
     if (r.type === 'treasure') { c.fillStyle = '#ffb02e'; c.fillRect(x + r.w * sc / 2 - S, y + r.h * sc / 2 - S, 2 * S, 2 * S); }
+    if (r.type === 'trial') { c.fillStyle = '#7ad7c4'; c.fillRect(x + r.w * sc / 2 - S, y + r.h * sc / 2 - S, 2 * S, 2 * S); }
   }
   if (Math.floor(g.time * 3) % 2 === 0) {
     c.fillStyle = '#7bf0a0';

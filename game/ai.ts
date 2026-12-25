@@ -339,6 +339,9 @@ function bossCharge(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
 //  - пепельная стена: два расходящихся кольца пепла с проходом, через который нужно пролезть;
 //  - огненный разлом: линия огненных столбов от босса к игроку, вырастают по очереди;
 //  - метеоры: метки на полу и взрывы; после взрыва остаётся огненное кольцо, которое жжёт при касании.
+// названия фаз финального босса (баннер при смене фазы)
+export const FINAL_PHASE_NAMES = ['Пепельный страж', 'Огненный прилив', 'Последнее пламя'];
+
 const FINAL_SEQ: Record<number, string[]> = {
   1: ['wall', 'fissure'],
   2: ['meteor', 'wall', 'fissure'],
@@ -389,6 +392,7 @@ function bossFinal(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
   // переход между фазами: короткая неуязвимость и рёв
   if (phase !== e.phase && e.st !== 'phase') {
     e.phase = phase; e.st = 'phase'; e.stT = 1.4; e.mx = 0; e.my = 0;
+    g.banner = { text: FINAL_PHASE_NAMES[phase - 1].toUpperCase(), sub: `Фаза ${phase} из 3`, t: 2.6 };
     g.shake(8); sfx('boss'); g.pfx(e.x, e.y, 30, '#ff7a2a', 120, 0.6, 2, 0, true);
   }
 
@@ -414,7 +418,7 @@ function bossFinal(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
           for (let k = 0; k < (e.phase === 3 ? 3 : 2); k++) {
             const x = g.player.x + (Math.random() - 0.5) * 50;
             const y = g.player.y + (Math.random() - 0.5) * 50;
-            e.pend.push({ x, y, t: times[k], kind: 'meteor' });
+            e.pend.push({ x, y, t: times[k], max: times[k], kind: 'meteor' });
             g.fxs.push({ type: 'ring', x, y, r0: 34, r1: 4, t: 0, max: times[k], color: '#ff7a2a' });
           }
         }

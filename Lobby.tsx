@@ -13,11 +13,14 @@ import { Overlay, Sprite, Stat } from './ui';
 
 type Dialog = 'elder' | 'merchant' | 'smith' | null;
 
-export function LobbyScreen({ meta, setMeta, onStart, onMenu }: {
+export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFloor, setStartFloor }: {
   meta: Meta;
   setMeta: (f: (m: Meta) => Meta) => void;
   onStart: () => void;
   onMenu: () => void;
+  startFloor: number;
+  maxFloor: number;
+  setStartFloor: (n: number) => void;
 }) {
   const cvRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<LobbyScene | null>(null);
@@ -102,6 +105,14 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu }: {
       <div className="absolute left-3 right-3 top-3 z-10 flex items-start justify-between gap-2">
         <button className="px-btn alt text-[9px]" onClick={onMenu}>← Меню</button>
         <div className="flex gap-2">
+          {maxFloor > 1 && (
+            <div className="px-panel flex items-center gap-2 px-3 py-2 text-[9px] text-slate-200">
+              Старт: этаж
+              <button className="px-btn alt text-[9px]" disabled={startFloor <= 1} onClick={() => { setStartFloor(startFloor - 1); sfx('click', 0.5); }}>◀</button>
+              <span className="min-w-[1.5em] text-center text-yellow-100">{startFloor}</span>
+              <button className="px-btn alt text-[9px]" disabled={startFloor >= maxFloor} onClick={() => { setStartFloor(startFloor + 1); sfx('click', 0.5); }}>▶</button>
+            </div>
+          )}
           <div className="px-panel wallet flex items-center gap-2 px-3 py-2 text-[10px] text-yellow-100">🪙 <span>{meta.wallet}</span></div>
           <div className="px-panel flex items-center gap-2 border-[#5ef2ff] px-3 py-2 text-[10px] text-cyan-100">💎 <span>{meta.gems}</span></div>
         </div>
