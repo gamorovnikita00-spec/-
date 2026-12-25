@@ -10,7 +10,8 @@ import {
   type Meta, type Result, type Totals,
 } from './game/meta';
 import { RARITIES, RARITY_BY_ID, CHEST_POOL, CHEST_PRICE } from './game/rarity';
-import { WHEEL_PRIZES, wheelReadyIn, formatWait } from './game/wheel';
+import type { HeroDef } from './game/types';
+import { WHEEL_PRIZES, wheelReadyIn, formatWait, prizeLabel } from './game/wheel';
 import { openChest, spinWheel } from './game/meta';
 import { Overlay, Snow, Sprite, Stat } from './ui';
 
@@ -393,27 +394,73 @@ function RarityTag({ rarity }: { rarity: keyof typeof RARITY_BY_ID }) {
 }
 
 // ------------------------------------------------------------------ сундуки: бойцы за 🪙, шансы по редкости
+// Рулетка: лента с бойцами быстро проезжает мимо маркера и останавливается на выпавшем.
+const REEL_ITEMS = 40;   // сколько карточек в ленте
+const REEL_STOP = 32;    // на какой карточке остановиться (выпавший боец)
+const REEL_CELL = 80;    // ширина карточки, px
+const REEL_VIEW = 320;   // ширина окна ленты, px
+const REEL_MS = 3200;
+
 function ChestPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   const [drop, setDrop] = useState<{ heroId: string; rarity: keyof typeof RARITY_BY_ID; refund: number } | null>(null);
   const [opening, setOpening] = useState(false);
+  const [reel, setReel] = useState<HeroDef[] | null>(null);
+  const [reelGo, setReelGo] = useState(false);
   const can = meta.wallet >= CHEST_PRICE && !opening;
+  // лента появляется, потом через короткую паузу начинает двигаться (как у колеса)
+  useEffect(() => {
+    if (!reel) return;
+    setReelGo(false);
+    const id = setTimeout(() => setReelGo(true), 30);
+    return () => clearTimeout(id);
+  }, [reel]);
   const open = () => {
     const r = openChest(meta);
     if (!r.ok) { act(r); return; }
+    const won = HEROES.find((h) => h.id === r.drop.heroId);
+    if (!won) return;
+    const strip = Array.from({ length: REEL_ITEMS }, (_, i) =>
+      i === REEL_STOP ? won : CHEST_POOL[Math.floor(Math.random() * CHEST_POOL.length)]);
     setOpening(true);
+    setDrop(null);
+    setReel(strip);
     sfx('click', 0.8);
-    // короткая «прокрутка» перед показом результата
-    setTimeout(() => { act(r); setDrop(r.drop); setOpening(false); sfx('pick'); }, 700);
+    setTimeout(() => {
+      act(r);
+      setDrop(r.drop);
+      setReel(null);
+      setOpening(false);
+      sfx('pick');
+    }, REEL_MS + 60);
   };
   const dropHero = drop ? HEROES.find((h) => h.id === drop.heroId) : undefined;
+  const offset = -(REEL_STOP * REEL_CELL) + REEL_VIEW / 2 - REEL_CELL / 2;
   return (
     <div>
       <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">Сундук стоит {CHEST_PRICE} 🪙. Внутри — боец одной из редкостей. Повтор возвращает монеты.</p>
       <div className="px-panel mb-5 flex flex-col items-center gap-3 p-4">
-        <div className="flex h-[88px] items-center justify-center text-4xl">
-          {opening ? <span className="floaty text-yellow-200">?</span>
-            : dropHero && drop ? <Sprite id={`h_${dropHero.id}`} size={4} /> : <span className="text-slate-500">🎁</span>}
-        </div>
+        {reel ? (
+          <div className="relative h-[88px] overflow-hidden" style={{ width: REEL_VIEW }}>
+            <div className="absolute left-1/2 top-0 z-10 h-full w-[3px] -translate-x-1/2 bg-yellow-300" />
+            <div className="absolute left-0 top-0 flex h-full"
+              style={{
+                width: REEL_ITEMS * REEL_CELL,
+                transform: `translateX(${reelGo ? offset : 0}px)`,
+                transition: reelGo ? `transform ${REEL_MS}ms cubic-bezier(0.15, 0.7, 0.1, 1)` : 'none',
+              }}>
+              {reel.map((h, i) => (
+                <div key={i} className="flex h-full shrink-0 items-center justify-center border-b-4"
+                  style={{ width: REEL_CELL, borderColor: RARITY_BY_ID[h.rarity].color }}>
+                  <Sprite id={`h_${h.id}`} size={3} />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex h-[88px] items-center justify-center text-4xl">
+            {dropHero && drop ? <Sprite id={`h_${dropHero.id}`} size={4} /> : <span className="text-slate-500">🎁</span>}
+          </div>
+        )}
         {dropHero && drop && !opening && (
           <div className="text-center">
             <div className="text-[11px]" style={{ color: RARITY_BY_ID[drop.rarity].color }}>{RARITY_BY_ID[drop.rarity].name}: {dropHero.name} — {dropHero.title}</div>
@@ -443,7 +490,7 @@ function ChestPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
 }
 
 // ------------------------------------------------------------------ колесо фортуны: одно бесплатное вращение в час
-const WHEEL_COLORS = ['#6e2b4a', '#7a5a22', '#24606a', '#4a2a72', '#2e5a2e', '#6a2a2a', '#2a4a7a'];
+const WHEEL_COLORS = ['#6e2b4a', '#7a5a22', '#24606a', '#4a2a72', '#2e5a2e', '#6a2a2a', '#2a4a7a', '#5a3a1a'];
 function WheelPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   const [now, setNow] = useState(() => Date.now());
   const [angle, setAngle] = useState(0);
@@ -464,7 +511,7 @@ function WheelPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   const gradient = `conic-gradient(${WHEEL_COLORS.map((c, i) => `${c} ${i * (100 / WHEEL_COLORS.length)}% ${(i + 1) * (100 / WHEEL_COLORS.length)}%`).join(', ')})`;
   return (
     <div>
-      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">Одно бесплатное вращение в час. Призы — монеты 🪙.</p>
+      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">Одно бесплатное вращение в час. Призы — монеты 🪙 и искры 🔶.</p>
       <div className="relative mx-auto mb-4 h-[200px] w-[200px]">
         <div className="absolute left-1/2 -top-2 z-10 -translate-x-1/2 text-[14px] text-yellow-300">▼</div>
         <div className="h-full w-full rounded-full border-4 border-[#3a2a18]"
@@ -480,7 +527,7 @@ function WheelPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
         </button>
       </div>
       <div className="mt-5 text-center text-[8px] leading-5 text-slate-400">
-        {WHEEL_PRIZES.map((p) => `${p.coins} 🪙 (${p.weight}%)`).join(' · ')}
+        {WHEEL_PRIZES.map((p) => `${prizeLabel(p)} (${p.weight}%)`).join(' · ')}
       </div>
     </div>
   );

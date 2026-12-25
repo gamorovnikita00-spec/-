@@ -6,7 +6,7 @@ import { COMPANION_BY_ID } from './companions';
 import { COSMETIC_BY_ID, COSMETICS, type Cosmetic } from './cosmetics';
 import type { HeroDef, Rarity } from './types';
 import { CHEST_POOL, CHEST_PRICE, RARITY_BY_ID, rollChestHero } from './rarity';
-import { WHEEL_PRIZES, rollWheel, wheelReadyIn, formatWait } from './wheel';
+import { WHEEL_PRIZES, type WheelPrize, prizeLabel, rollWheel, wheelReadyIn, formatWait } from './wheel';
 
 export const META_KEY = 'ember_meta_v1';
 
@@ -275,7 +275,7 @@ export function openChest(m: Meta, rnd: () => number = Math.random): ChestResult
 }
 
 export type WheelResult =
-  | { ok: true; meta: Meta; msg: string; index: number; coins: number }
+  | { ok: true; meta: Meta; msg: string; index: number; prize: WheelPrize }
   | { ok: false; error: string };
 
 // Бесплатное вращение раз в час
@@ -283,6 +283,9 @@ export function spinWheel(m: Meta, now: number = Date.now(), rnd: () => number =
   const left = wheelReadyIn(m.wheelAt, now);
   if (left > 0) return { ok: false, error: `Следующее вращение через ${formatWait(left)}` };
   const index = rollWheel(rnd);
-  const coins = WHEEL_PRIZES[index].coins;
-  return { ok: true, index, coins, msg: `+${coins} 🪙`, meta: { ...m, wallet: m.wallet + coins, wheelAt: now } };
+  const prize = WHEEL_PRIZES[index];
+  const meta: Meta = prize.kind === 'coins'
+    ? { ...m, wallet: m.wallet + prize.amount, wheelAt: now }
+    : { ...m, sparks: m.sparks + prize.amount, wheelAt: now };
+  return { ok: true, index, prize, msg: `+${prizeLabel(prize)}`, meta };
 }

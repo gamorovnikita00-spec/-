@@ -8,6 +8,7 @@ import {
   loadMeta, saveMeta, bankRun as bankMeta, countRun, runHero, runCompanion, runCosmetics, heroDef, type Meta,
 } from './game/meta';
 import { LobbyScreen } from './Lobby';
+import { initYandexSdk, sdkLoadingReady, sdkGameplayStart, sdkGameplayStop } from './game/ysdk';
 import { Sprite, Overlay, Snow } from './ui';
 
 // экраны: заставка-меню (с арсеналом, справкой, настройками), лобби-комната и поход
@@ -58,6 +59,9 @@ export default function App() {
 
   useEffect(() => { saveMeta(meta); }, [meta]);
 
+  // Яндекс Игры: SDK грузится один раз; без SDK (APK, dev) вызовы ничего не делают
+  useEffect(() => { initYandexSdk(); sdkLoadingReady(); }, []);
+
   // снаряжение, с которым идёт поход: меняется только при смене бойца или оружия
   const runKey = `${meta.loadout.hero}|${meta.loadout.weapon}`;
 
@@ -85,13 +89,14 @@ export default function App() {
       runBankRef.current = { coins: 0, sparks: 0, killsBy: {}, won: false };
       setMeta((m) => countRun(m));
       const g = new Game(cv, ui, runHero(metaRef.current), {
-        onDead: (s) => { bank(s, false); setDead(s); },
-        onWin: (s) => { bank(s, true); setWin(s); },
-        onPerks: (p) => setPerks(p),
-        onPause: (p) => setPaused(p),
+        onDead: (s) => { bank(s, false); setDead(s); sdkGameplayStop(); },
+        onWin: (s) => { bank(s, true); setWin(s); sdkGameplayStop(); },
+        onPerks: (p) => { setPerks(p); sdkGameplayStop(); },
+        onPause: (p) => { setPaused(p); if (p) sdkGameplayStop(); else sdkGameplayStart(); },
       }, { companion: runCompanion(metaRef.current), cosmetics: runCosmetics(metaRef.current), startFloor: startFloorRef.current });
       gameRef.current = g;
       g.start();
+      sdkGameplayStart();
     };
     // wait a moment for the pixel font so canvas text is crisp
     const fonts = (document as any).fonts;
@@ -105,6 +110,7 @@ export default function App() {
       if (g) bank(g.statsNow(), false);
       gameRef.current?.destroy();
       gameRef.current = null;
+      sdkGameplayStop();
       setPaused(false); setPerks(null); setDead(null); setWin(null); setSettingsOpen(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,7 +185,7 @@ export default function App() {
                 {perks.map((p) => (
                   <button
                     key={p.id}
-                    onClick={() => { gameRef.current?.choosePerk(p.id); setPerks(null); }}
+                    onClick={() => { gameRef.current?.choosePerk(p.id); setPerks(null); sdkGameplayStart(); }}
                     className="px-panel px-tile flex-1 p-4 hover:-translate-y-2"
                   >
                     <div className="mb-3 text-4xl">{p.icon}</div>
@@ -214,7 +220,7 @@ export default function App() {
               <p className="mb-5 text-[10px] leading-5 text-slate-300">Вы прошли {win.floor} этажей Глубин Эмбера. Но тьма внизу ещё не кончилась…</p>
               <StatsTable s={win} />
               <div className="mt-6 flex flex-col gap-4">
-                <button className="px-btn" onClick={() => { setWin(null); gameRef.current?.continueAfterWin(); }}>Продолжить спуск</button>
+                <button className="px-btn" onClick={() => { setWin(null); gameRef.current?.continueAfterWin(); sdkGameplayStart(); }}>Продолжить спуск</button>
                 <button className="px-btn alt" onClick={toMenu}>В лобби</button>
               </div>
             </div>
