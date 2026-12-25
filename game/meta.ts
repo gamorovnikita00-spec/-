@@ -187,11 +187,6 @@ export function toggleCosmetic(m: Meta, id: string): Result {
   return { ok: true, msg: on ? `${c.name} снят` : `${c.name} надет`, meta: { ...m, loadout } };
 }
 
-// тестовое пополнение искр: кнопка в магазине, нигде не продаётся
-export function addSparksTest(m: Meta, n: number): Result {
-  return { ok: true, msg: `Тест: +${n} 🔶`, meta: { ...m, sparks: m.sparks + n } };
-}
-
 export function runCosmetics(m: Meta): { trail: string | null; tracer: string | null } {
   return { trail: m.loadout.trail, tracer: m.loadout.tracer };
 }

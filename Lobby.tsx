@@ -6,7 +6,7 @@ import { LobbyScene, LOBBY_LABELS, type Spot } from './game/lobby';
 import { sfx } from './game/audio';
 import { COMPANIONS } from './game/companions';
 import {
-  NPCS, QUESTS, WEAPON_PRICES, buyHero, buyWeapon, buyCompanion, buyCosmetic, toggleCosmetic, addSparksTest, cosmeticList, claimQuest, questDone, setLoadout, setCompanion,
+  NPCS, QUESTS, WEAPON_PRICES, buyHero, buyWeapon, buyCompanion, buyCosmetic, toggleCosmetic, cosmeticList, claimQuest, questDone, setLoadout, setCompanion,
   type Meta, type Result, type Totals,
 } from './game/meta';
 import { Overlay, Sprite, Stat } from './ui';
@@ -229,10 +229,6 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
       {tab === 'cosmetics' && (
         <>
           <p className="mb-3 text-center text-[9px] leading-5 text-fuchsia-100">Искры 🔶: {meta.sparks}. След героя и цвет пуль. Не влияет на бой.</p>
-          <div className="mb-5 text-center">
-            <button onClick={() => act(addSparksTest(meta, 300))}
-              className="border-2 border-dashed border-slate-500 px-3 py-2 text-[8px] text-slate-300 hover:brightness-110">Тест: +300 🔶 (для проверки)</button>
-          </div>
           {(['trail', 'tracer'] as const).map((kind) => (
             <div key={kind} className="mb-5">
               <div className="mb-2 text-[10px] text-fuchsia-200">{kind === 'trail' ? 'След героя' : 'Трассер пуль'}</div>
