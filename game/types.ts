@@ -78,7 +78,7 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'mythic' | 'legendary';
 export interface Pickup { x: number; y: number; vx: number; vy: number; type: 'coin' | 'energy' | 'heart' | 'armor'; val: number; t: number }
 export interface WeaponDrop { x: number; y: number; def: WeaponDef; t: number }
 export interface Chest { x: number; y: number; tier: number; open: boolean; t: number }
-export interface Prop { x: number; y: number; tx: number; ty: number; kind: 'crate' | 'barrel' | 'pillar'; hp: number; flash: number }
+export interface Prop { x: number; y: number; tx: number; ty: number; kind: 'crate' | 'barrel' | 'pillar' | 'tree' | 'gifts'; hp: number; flash: number }
 export interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; grav: number; fric: number; glow?: boolean }
 export interface FloatText { x: number; y: number; text: string; color: string; t: number; vy: number; size: number }
 export interface Turret { x: number; y: number; t: number; cd: number; aim: number }

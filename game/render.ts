@@ -4,6 +4,7 @@ import { SPR, T, THEMES, tinted, type Spr } from './sprites';
 import { WEAPON_BY_ID, RARITY_COLORS } from './weapons';
 import type { Bullet, Enemy } from './types';
 import { muted } from './audio';
+import { drawSnow } from './snow';
 import { getSettings } from './settings';
 
 const fpsAcc = { t: 0, n: 0, v: 0 };
@@ -318,6 +319,8 @@ export function drawGame(g: Game) {
   }
   if (g.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, g.fade)})`; ctx.fillRect(0, 0, W, H); }
 
+  // снег поверх мира: новогоднее настроение во всех комнатах
+  drawSnow(ctx, g.time, W, H, 34);
   drawUI(g, camX, camY);
 }
 
@@ -517,6 +520,24 @@ function drawHeldWeapons(ctx: CanvasRenderingContext2D, g: Game) {
   if (p.dual > 0 && p.weapons[1 - p.cur]) draw(1 - p.cur, 1);
 }
 
+// Новогодняя шапочка: у всех врагов, кроме финального босса и турели (у неё нет головы)
+export function wearsSantaHat(defId: string): boolean {
+  return defId !== 'finalBoss' && defId !== 'turret';
+}
+
+// шапочка сидит на макушке: top — верх спрайта, px — размер пикселя (2 для больших врагов)
+function drawSantaHat(ctx: CanvasRenderingContext2D, cx: number, top: number, px: number) {
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(cx + x * px), Math.round(top + y * px), Math.round(w * px), Math.round(h * px));
+  };
+  R(-4, -2, 8, 2, '#f4f4f8');   // опушка
+  R(-3, -4, 6, 2, '#c8232a');   // конус
+  R(-2, -5, 4, 1, '#c8232a');
+  R(0, -6, 3, 1, '#d8353b');    // кончик клонится вбок
+  R(2, -7, 2, 2, '#f4f4f8');    // помпон
+}
+
 function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
   const def = e.def;
   // финальный босс меняет облик с фазой: 1 — базовый, 2 и 3 — свои спрайты
@@ -592,6 +613,11 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
   drawSpr(ctx, s, frame, bx, by, { flip, alpha, flash: e.flash > 0 || (e.st === 'fuse' && Math.floor(g.time * 14) % 2 === 0), sx, sy });
   if (e.slow > 0) drawSpr(ctx, s, frame, bx, by, { flip, tint: '#7fdcff', alpha: 0.4 * dieA, sx, sy });
   if (!holdFirst && dieA > 0.2) drawHeld();
+  // новогодняя шапочка на макушке (не на умирающих и не на финальном боссе)
+  if (wearsSantaHat(def.id) && !e.dead && dieA > 0.9) {
+    const top = by - s.h * sy;
+    drawSantaHat(ctx, e.x, top, def.boss ? 2 : 1);
+  }
   // turret barrel
   if (def.id === 'turret') {
     ctx.save(); ctx.translate(Math.round(e.x), Math.round(e.y - 1)); ctx.rotate(e.aim);

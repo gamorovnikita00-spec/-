@@ -29,7 +29,7 @@ export interface Room {
   trialT?: number;
 }
 
-export interface PropSpawn { tx: number; ty: number; kind: 'crate' | 'barrel' | 'pillar' }
+export interface PropSpawn { tx: number; ty: number; kind: 'crate' | 'barrel' | 'pillar' | 'tree' | 'gifts' }
 
 export interface Level {
   mw: number; mh: number;
@@ -185,7 +185,8 @@ export function generateLevel(floor: number): Level {
       const n = rnd(4, 9);
       for (let i = 0; i < n * 3 && props.length < 400; i++) {
         const k = Math.random();
-        tryProp(r, k < 0.45 ? 'crate' : k < 0.65 ? 'barrel' : 'pillar', rnd(r.x + 2, r.x + r.w - 3), rnd(r.y + 2, r.y + r.h - 3));
+        // новогодние пропы: подарки ломаются как ящики, ёлка — как колонна
+        tryProp(r, k < 0.45 ? 'crate' : k < 0.6 ? 'barrel' : k < 0.78 ? 'pillar' : k < 0.92 ? 'gifts' : 'tree', rnd(r.x + 2, r.x + r.w - 3), rnd(r.y + 2, r.y + r.h - 3));
       }
     } else if (r.type === 'boss') {
       const cx = r.x + r.w / 2;

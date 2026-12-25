@@ -121,4 +121,10 @@ check('chests never drop shop-only weapons', leaked.size === 0, [...leaked]);
     check(`${id} spot is reachable (near prompt triggers)`, nearSpot(s.x, s.y)?.id === id, { near: nearSpot(s.x, s.y)?.id });
   }
 }
+// новогодний декор не перекрывает стартовую точку и места взаимодействия
+{
+  check('spawn point is still standable with the tree and gifts', canStand(LOBBY_SPAWN.x, LOBBY_SPAWN.y));
+  // точки торговки и кузнеца стоят у прилавка и стола — там встать нельзя по задумке
+  for (const s of LOBBY_SPOTS.filter((x) => x.id !== 'merchant' && x.id !== 'smith')) check(`spot ${s.id} stays standable with decor`, canStand(s.x, s.y), { x: s.x, y: s.y });
+}
 done('lobby');

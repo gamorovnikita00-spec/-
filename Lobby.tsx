@@ -12,7 +12,7 @@ import {
 import { RARITIES, RARITY_BY_ID, CHEST_POOL, CHEST_PRICE } from './game/rarity';
 import { WHEEL_PRIZES, wheelReadyIn, formatWait } from './game/wheel';
 import { openChest, spinWheel } from './game/meta';
-import { Overlay, Sprite, Stat } from './ui';
+import { Overlay, Snow, Sprite, Stat } from './ui';
 
 type Dialog = 'elder' | 'merchant' | 'smith' | 'chest' | 'wheel' | null;
 
@@ -93,6 +93,7 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFlo
     <div className="relative h-full w-full overflow-hidden bg-[#0b0814]">
       {/* сцена сама подгоняет размер канваса под окно и масштаб пикселей, как в подземелье */}
       <canvas ref={cvRef} className="pixelated absolute left-0 top-0" />
+      <Snow />
       {/* подсказка и подписи: HTML, размер в экранных пикселях, а не в пикселях мира */}
       <div ref={promptRef} className="pointer-events-none absolute left-0 top-0 hidden whitespace-nowrap border-2 border-[#ffc83d] bg-[#14172a] px-2 py-1 text-[9px] text-[#fff7c2]" style={{ fontFamily: '"Press Start 2P", monospace' }} />
       {LOBBY_LABELS.map((l, i) => (

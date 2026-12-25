@@ -40,6 +40,8 @@ export const LOBBY_SOLIDS: Box[] = [
   { x: 143, y: 164, w: 14, h: 8 },  // маг у стеллажа
   { x: 228, y: 100, w: 18, h: 10 }, // сундук с бойцами
   { x: 322, y: 196, w: 16, h: 8 },  // подставка колеса фортуны
+  { x: 152, y: 212, w: 10, h: 8 },  // ёлка
+  { x: 295, y: 215, w: 9, h: 8 },   // подарки
 ];
 
 // Границы, по которым можно ходить (внутри стен)
@@ -625,6 +627,31 @@ export class LobbyScene {
     c.beginPath(); c.ellipse(420, 190, 14 + sp * 2, 5 + sp, 0, 0, Math.PI * 2); c.stroke(); c.restore();
     this.glow(420, 178, 18, '255,200,90', 0.12 + 0.06 * sp);
     this.sprite('n_smith', 420, 184 + Math.sin(t * 2 + 2) * 0.5 - sHop, true);
+
+    // новогодний декор: гирлянда на стене, ёлка с огоньками, подарки
+    for (let x = 146; x <= 366; x += 4) {
+      const sag = Math.sin(((x - 146) / 220) * Math.PI) * 3;
+      const on = Math.floor(t * 3 + x / 8) % 3;
+      this.R(x, 38 + Math.round(sag), 2, 2, ['#ff3b3b', '#ffc83d', '#5ef2ff'][on]);
+    }
+    // ёлка: ярусы, звезда сверху, мигающие огоньки
+    const tb = 184;
+    for (let y = tb; y < 212; y++) {
+      const half = Math.floor((y - tb) / 3) + 1;
+      this.R(157 - half, y, half * 2 + 1, 1, (y - tb) % 6 < 3 ? '#1f5a3a' : '#2b7a4b');
+    }
+    this.R(155, 210, 5, 3, '#5c3a1c');
+    this.R(156, 180, 3, 3, '#ffe36b');
+    const blink = Math.floor(t * 2.5);
+    for (const [dx, dy, col] of [[-3, 190, '#ff3b3b'], [2, 196, '#ffc83d'], [-5, 202, '#5ef2ff'], [4, 206, '#ff3b3b'], [-1, 194, '#ffc83d']] as const) {
+      if ((blink + dy) % 2 === 0) this.R(157 + dx, dy, 1, 1, col);
+    }
+    this.glow(157, 196, 22, '255,220,120', 0.08 + 0.04 * Math.sin(t * 2.5));
+    // подарки: коробки с лентой
+    const gift = (x: number, y: number, w: number, h: number, c: string) => {
+      this.R(x, y, w, h, c); this.R(x + Math.floor(w / 2), y, 1, h, '#ffe36b'); this.R(x, y + Math.floor(h / 2), w, 1, '#ffe36b');
+    };
+    gift(296, 216, 8, 7, '#b3262e'); gift(302, 218, 6, 5, '#2f7a4a');
 
     // сундук с бойцами: тёплое свечение, крышка, замок
     const cgl = 0.5 + 0.5 * Math.sin(t * 3);

@@ -143,7 +143,7 @@ export class Game {
     this.drops = []; this.chests = []; this.props = []; this.turrets = []; this.propMap.clear();
     this.boss = null; this.portal = null; this.curRoom = null;
     for (const ps of lv.props) {
-      const hp = ps.kind === 'crate' ? 3 : ps.kind === 'barrel' ? 2 : 99999;
+      const hp = ps.kind === 'crate' || ps.kind === 'gifts' ? 3 : ps.kind === 'barrel' ? 2 : 99999;
       const p: Prop = { x: ps.tx * T + 8, y: ps.ty * T + 8, tx: ps.tx, ty: ps.ty, kind: ps.kind, hp, flash: 0 };
       this.props.push(p);
       this.propMap.set(ps.ty * lv.mw + ps.tx, p);

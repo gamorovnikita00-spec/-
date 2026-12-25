@@ -638,8 +638,57 @@ const finalBoss3: SpriteSrc = {
 };
 
 export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich, goblinBrute, boneArcher, bloodBat, frostMage, boarTusker, ogreGuard, boneKing, ogreTyrant, finalBoss, finalBoss2, finalBoss3 };
+// Новогодний декор подземелья: ёлка и подарки — пропы, которые стоят в комнатах
+const tree: SpriteSrc = {
+  w: 16,
+  frames: [[
+    '.......yy.......',
+    '.......yy.......',
+    '.......GG.......',
+    '.......GG.......',
+    '.......GG.......',
+    '......GGGG.b....',
+    '.....rGGGG......',
+    '......GGGG......',
+    '.....ggGGGG.....',
+    '.....GGGGGb.....',
+    '....yGGGGGG.....',
+    '....GGGGGGGG....',
+    '....ggyGGGGG....',
+    '....GGGGGGGG....',
+    '...GGGGGGrGGG...',
+    '...GGGGrGGGGG...',
+    '...ggggGGGGGG...',
+    '......tttt......',
+    '......tttt......',
+    '......tttt......',
+  ]],
+  pal: { G: '#1e5a36', g: '#2f7d4c', t: '#5c3a1c', y: '#ffe36b', r: '#d8353b', b: '#5ef2ff' },
+  outline: null,
+};
+
+const gifts: SpriteSrc = {
+  w: 16,
+  frames: [[
+    '................',
+    '.....yyryy......',
+    '.....yyryy......',
+    '.....rrrrr......',
+    '.....yyryy......',
+    'rrryryyryy......',
+    'rrryrrr.gggrgggg',
+    'rrryrrr.gggrgggg',
+    'yyyyyyy.rrrrrrrr',
+    'rrryrrr.gggrgggg',
+    'rrryrrr.gggrgggg',
+    'rrryrrr.gggrgggg',
+  ]],
+  pal: { r: '#b3262e', g: '#2f7a4a', y: '#ffc83d' },
+  outline: null,
+};
+
 export const PROP_SPRITES: Record<string, SpriteSrc> = {
-  crate, barrel, pillar, heart, meteor,
+  crate, barrel, pillar, heart, meteor, tree, gifts,
   chest0: chest('#a8743a', '#7a5028', '#ffd23f'),
   chest1: chest('#8aa0c8', '#5a6e96', '#e8f0ff'),
   chest2: chest('#c9a04a', '#8a6a24', '#ff6a3a'),
