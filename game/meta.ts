@@ -19,7 +19,7 @@ export interface Totals {
 export interface Meta {
   wallet: number;                  // монеты 🪙 — оружие и бойцы
   gems: number;                    // кристаллы 💎 — компаньоны (отдельная валюта)
-  sparks: number;                  // искры 🔶 — косметика получают только за квесты
+  sparks: number;                  // искры 🔶 — косметика (тестовая валюта, за деньги не продаётся)
   cosmetics: string[];             // купленная косметика
   companions: string[];            // купленные компаньоны
   heroes: string[];                // бойцы, которых можно выбрать (бесплатные + купленные)
@@ -36,7 +36,7 @@ export const WEAPON_PRICES: Record<string, number> = {
 
 export type NpcId = 'elder' | 'merchant';
 export interface Quest {
-  id: string; npc: NpcId; title: string; desc: string; goal: number; reward: number; gems?: number; sparks?: number;
+  id: string; npc: NpcId; title: string; desc: string; goal: number; reward: number; gems?: number;
   progress: (t: Totals) => number;
 }
 
@@ -54,9 +54,9 @@ export const QUESTS: Quest[] = [
   { id: 'goblins40', npc: 'elder', title: 'Гоблиноборец', desc: 'Убить 40 гоблинов и лучников', goal: 40, reward: 120, progress: (t) => of(t, 'goblin', 'archer') },
   { id: 'floor4', npc: 'elder', title: 'Глубже', desc: 'Дойти до 4 этажа', goal: 4, reward: 150, progress: (t) => t.bestFloor },
   { id: 'slimeking', npc: 'elder', title: 'Король слизней', desc: 'Победить Короля слизней', goal: 1, reward: 200, progress: (t) => of(t, 'slimeKing') },
-  { id: 'win', npc: 'elder', title: 'Конец пути', desc: 'Пройти все этажи Глубин', goal: 1, reward: 400, gems: 10, sparks: 20, progress: (t) => t.wins },
+  { id: 'win', npc: 'elder', title: 'Конец пути', desc: 'Пройти все этажи Глубин', goal: 1, reward: 400, gems: 10, progress: (t) => t.wins },
   { id: 'coins500', npc: 'merchant', title: 'Казна', desc: 'Заработать 500 монет всего', goal: 500, reward: 100, progress: (t) => t.coinsEarned },
-  { id: 'bosses3', npc: 'merchant', title: 'Охотник на боссов', desc: 'Победить боссов 3 раза', goal: 3, reward: 150, gems: 3, sparks: 10, progress: (t) => of(t, 'slimeKing', 'lich', 'boneKing', 'ogreTyrant') },
+  { id: 'bosses3', npc: 'merchant', title: 'Охотник на боссов', desc: 'Победить боссов 3 раза', goal: 3, reward: 150, gems: 3, progress: (t) => of(t, 'slimeKing', 'lich', 'boneKing', 'ogreTyrant') },
 ];
 
 const knownHeroes = () => HEROES.map((h) => h.id);
@@ -188,6 +188,10 @@ export function toggleCosmetic(m: Meta, id: string): Result {
 }
 
 // тестовое пополнение искр: кнопка в магазине, нигде не продаётся
+export function addSparksTest(m: Meta, n: number): Result {
+  return { ok: true, msg: `Тест: +${n} 🔶`, meta: { ...m, sparks: m.sparks + n } };
+}
+
 export function runCosmetics(m: Meta): { trail: string | null; tracer: string | null } {
   return { trail: m.loadout.trail, tracer: m.loadout.tracer };
 }
@@ -202,11 +206,8 @@ export function claimQuest(m: Meta, id: string): Result {
   if (m.claimed.includes(id)) return { ok: false, error: 'Награда уже получена' };
   if (!questDone(q, m.totals)) return { ok: false, error: 'Квест ещё не выполнен' };
   const gems = q.gems ?? 0;
-  const sparks = q.sparks ?? 0;
-  const parts = [`+${q.reward} 🪙`];
-  if (gems) parts.push(`+${gems} 💎`);
-  if (sparks) parts.push(`+${sparks} 🔶`);
-  return { ok: true, msg: parts.join(' и '), meta: { ...m, wallet: m.wallet + q.reward, gems: m.gems + gems, sparks: m.sparks + sparks, claimed: [...m.claimed, id] } };
+  const msg = gems ? `+${q.reward} 🪙 и +${gems} 💎` : `+${q.reward} 🪙`;
+  return { ok: true, msg, meta: { ...m, wallet: m.wallet + q.reward, gems: m.gems + gems, claimed: [...m.claimed, id] } };
 }
 
 // начало похода — считаем его в статистике
