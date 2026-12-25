@@ -30,6 +30,7 @@ import { ENEMIES } from '../game/enemies';
 // новогодний декор: ёлка и подарки есть как пропы и спрайты; снег детерминирован и в границах
 import { PROP_SPRITES, firstVisibleRow, raster, HERO_SPRITES, ENEMY_SPRITES } from '../game/spriteData';
 import { snowflakes } from '../game/snow';
+import { headTopY } from '../game/render';
 import { generateLevel } from '../game/level';
 {
   // шапка ставится на первый видимый пиксель: у скелета и гоблина есть пустые строки сверху
@@ -50,6 +51,13 @@ import { generateLevel } from '../game/level';
   check('gifts prop has a sprite', !!PROP_SPRITES.gifts && PROP_SPRITES.gifts.w === 16);
   const a = snowflakes(3.5, 400, 225, 34);
   const b = snowflakes(3.5, 400, 225, 34);
+  // шапка: верх головы совпадает с тем, куда рисует drawSpr (холст на 1 px ниже с контуром)
+  {
+    const sp = { h: 18, pad: 1, headY: 0 };
+    check('head top is one pixel below the canvas top (outline pad)', headTopY(100, sp, 1) === 83, { y: headTopY(100, sp, 1) });
+    check('head top scales with sprite scale', headTopY(100, sp, 2) === 66, { y: headTopY(100, sp, 2) });
+    check('head top respects empty rows above the head', headTopY(100, { h: 18, pad: 1, headY: 3 }, 1) === 86);
+  }
   check('snow is deterministic for the same time', a.length === 34 && a.every((f, i) => f.x === b[i].x && f.y === b[i].y));
   check('snowflakes stay inside the screen horizontally', a.every((f) => f.x >= 0 && f.x < 400));
   check('snow moves over time', snowflakes(4, 400, 225, 34).some((f, i) => f.y !== a[i].y));

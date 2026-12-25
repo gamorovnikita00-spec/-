@@ -525,13 +525,19 @@ export function wearsSantaHat(defId: string): boolean {
   return defId !== 'finalBoss' && defId !== 'turret';
 }
 
+// Y верхнего видимого пикселя спрайта на экране. drawSpr рисует холст с верхом в (-h + pad) от точки ног,
+// поэтому строка headY холста лежит на by + (-h + pad + headY) * sy
+export function headTopY(by: number, s: { h: number; pad: number; headY: number }, sy: number): number {
+  return by + (-s.h + s.pad + s.headY) * sy;
+}
+
 // шапочка сидит на макушке: top — верх спрайта, px — размер пикселя (2 для больших врагов)
 function drawSantaHat(ctx: CanvasRenderingContext2D, cx: number, top: number, px: number) {
   const R = (x: number, y: number, w: number, h: number, c: string) => {
     ctx.fillStyle = c;
     ctx.fillRect(Math.round(cx + x * px), Math.round(top + y * px), Math.round(w * px), Math.round(h * px));
   };
-  R(-4, -2, 8, 2, '#f4f4f8');   // опушка
+  R(-4, -1, 8, 2, '#f4f4f8');   // опушка садится на макушку (чуть заходит в голову)
   R(-3, -4, 6, 2, '#c8232a');   // конус
   R(-2, -5, 4, 1, '#c8232a');
   R(0, -6, 3, 1, '#d8353b');    // кончик клонится вбок
@@ -615,8 +621,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
   if (!holdFirst && dieA > 0.2) drawHeld();
   // новогодняя шапочка на макушке (не на умирающих и не на финальном боссе)
   if (wearsSantaHat(def.id) && !e.dead && dieA > 0.9) {
-    // макушка — первый видимый пиксель спрайта, а не верх холста (он может быть выше головы)
-    const top = by - s.h * sy + s.headY * sy;
+    const top = headTopY(by, s, sy);
     drawSantaHat(ctx, e.x, top, def.boss ? 2 : 1);
   }
   // turret barrel
