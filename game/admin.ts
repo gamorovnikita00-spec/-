@@ -8,7 +8,13 @@ import { defaultMeta, type Meta } from './meta';
 
 export const ADMIN_KEY = 'ember_admin';
 
+// В режиме разработки (npm run dev) панель открыта всегда. В готовой сборке — только по ?admin=1.
+export const IS_DEV: boolean = (() => {
+  try { return !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV; } catch { return false; }
+})();
+
 export function adminEnabled(): boolean {
+  if (IS_DEV) return true;
   try { return localStorage.getItem(ADMIN_KEY) === '1'; } catch { return false; }
 }
 

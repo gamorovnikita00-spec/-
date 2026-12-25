@@ -2,11 +2,11 @@
 import { useState } from 'react';
 import type { Meta } from './meta';
 import { t } from './i18n';
-import { adminEnabled, adminFromUrl, adminDisable, adminGrant, adminUnlockAll, adminReset, adminCheats, setCheat, type Cheats } from './admin';
+import { adminEnabled, adminFromUrl, adminDisable, adminGrant, adminUnlockAll, adminReset, adminCheats, setCheat, IS_DEV, type Cheats } from './admin';
 
 export function AdminPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) => Meta) => void }) {
   const [on, setOn] = useState(() => { adminFromUrl(); return adminEnabled(); });
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(IS_DEV); // в разработке меню сразу на экране
   const [cheats, setCheats] = useState<Cheats>(() => adminCheats());
   const toggle = (k: keyof Cheats) => { const next = { ...cheats, [k]: !cheats[k] }; setCheats(next); setCheat(next); };
   if (!on) return null;
@@ -26,7 +26,7 @@ export function AdminPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Met
           <button className={btn} onClick={() => toggle('god')}>{t('Бессмертие')}: {cheats.god ? t('ВКЛ') : t('ВЫКЛ')}</button>
           <button className={btn} onClick={() => toggle('energy')}>{t('Бесконечная энергия')}: {cheats.energy ? t('ВКЛ') : t('ВЫКЛ')}</button>
           <button className={btn} onClick={() => toggle('noCooldown')}>{t('Умение без перезарядки')}: {cheats.noCooldown ? t('ВКЛ') : t('ВЫКЛ')}</button>
-          <button className={btn} onClick={() => { adminDisable(); setOn(false); }}>{t('Выключить админ-режим')}</button>
+          {!IS_DEV && <button className={btn} onClick={() => { adminDisable(); setOn(false); }}>{t('Выключить админ-режим')}</button>}
         </div>
       )}
     </div>
