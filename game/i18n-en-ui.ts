@@ -242,4 +242,8 @@ export const EN_UI: Record<string, string> = {
   "Сбросить прогресс": "Reset progress",
   "Выключить админ-режим": "Turn off admin mode",
   "Сбросить весь прогресс? Это нельзя отменить.": "Reset all progress? This cannot be undone.",
+  "Читы (действуют в следующем забеге)": "Cheats (apply to the next run)",
+  "Бессмертие": "Invincible",
+  "Бесконечная энергия": "Infinite energy",
+  "Умение без перезарядки": "Skill without cooldown",
 };

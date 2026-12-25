@@ -17,3 +17,18 @@ check('admin unlock opens every cosmetic', u.cosmetics.length === COSMETICS.leng
 
 const r = adminReset();
 check('admin reset returns default progress', r.wallet === 0 && r.heroes.join() === defaultMeta().heroes.join());
+
+// читы действуют в движке: бессмертие, бесконечная энергия, умение без перезарядки
+import { Game } from '../game/engine';
+import { cvStub, noop } from './stub';
+import { HEROES as HR } from '../game/heroes';
+{
+  const g: any = new Game(cvStub(), cvStub(), HR[0], { onDead: noop, onWin: noop, onPerks: noop, onPause: noop });
+  g.cheats = { god: true, energy: true, noCooldown: true };
+  g.loadFloor(1);
+  g.player.hp = 1; g.player.energy = 0; g.player.skillCd = 5;
+  g.update(1 / 60);
+  check('cheat god restores hp', g.player.hp === g.player.maxHp, { hp: g.player.hp });
+  check('cheat energy refills energy', g.player.energy === g.player.maxEnergy, { e: g.player.energy });
+  check('cheat no cooldown clears skill cooldown', g.player.skillCd === 0, { cd: g.player.skillCd });
+}

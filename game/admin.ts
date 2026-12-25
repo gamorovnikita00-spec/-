@@ -45,3 +45,20 @@ export function adminUnlockAll(m: Meta): Meta {
 export function adminReset(): Meta {
   return defaultMeta();
 }
+
+// Читы для личной проверки (включаются в админ-панели, действуют в новом забеге)
+export interface Cheats { god: boolean; energy: boolean; noCooldown: boolean }
+export const CHEATS_KEY = 'ember_cheats';
+const NO_CHEATS: Cheats = { god: false, energy: false, noCooldown: false };
+
+export function adminCheats(): Cheats {
+  if (!adminEnabled()) return { ...NO_CHEATS };
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHEATS_KEY) || 'null');
+    return { god: !!raw?.god, energy: !!raw?.energy, noCooldown: !!raw?.noCooldown };
+  } catch { return { ...NO_CHEATS }; }
+}
+
+export function setCheat(c: Cheats): void {
+  try { localStorage.setItem(CHEATS_KEY, JSON.stringify(c)); } catch { /* не сохранилось — не страшно */ }
+}

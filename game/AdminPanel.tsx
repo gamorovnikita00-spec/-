@@ -2,11 +2,13 @@
 import { useState } from 'react';
 import type { Meta } from './meta';
 import { t } from './i18n';
-import { adminEnabled, adminFromUrl, adminDisable, adminGrant, adminUnlockAll, adminReset } from './admin';
+import { adminEnabled, adminFromUrl, adminDisable, adminGrant, adminUnlockAll, adminReset, adminCheats, setCheat, type Cheats } from './admin';
 
 export function AdminPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) => Meta) => void }) {
   const [on, setOn] = useState(() => { adminFromUrl(); return adminEnabled(); });
   const [open, setOpen] = useState(false);
+  const [cheats, setCheats] = useState<Cheats>(() => adminCheats());
+  const toggle = (k: keyof Cheats) => { const next = { ...cheats, [k]: !cheats[k] }; setCheats(next); setCheat(next); };
   if (!on) return null;
   const btn = 'w-full border-2 border-[#8a94d8] bg-[#2a2f55] px-2 py-2 text-[9px] text-white active:translate-y-[1px]';
   return (
@@ -20,6 +22,10 @@ export function AdminPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Met
           <button className={btn} onClick={() => setMeta((m) => adminGrant(m, { gems: 100 }))}>+100 💎</button>
           <button className={btn} onClick={() => setMeta((m) => adminUnlockAll(m))}>{t('Открыть всё')}</button>
           <button className={btn} onClick={() => { if (window.confirm(t('Сбросить весь прогресс? Это нельзя отменить.'))) setMeta(() => adminReset()); }}>{t('Сбросить прогресс')}</button>
+          <div className="text-[8px] text-slate-400">{t('Читы (действуют в следующем забеге)')}</div>
+          <button className={btn} onClick={() => toggle('god')}>{t('Бессмертие')}: {cheats.god ? t('ВКЛ') : t('ВЫКЛ')}</button>
+          <button className={btn} onClick={() => toggle('energy')}>{t('Бесконечная энергия')}: {cheats.energy ? t('ВКЛ') : t('ВЫКЛ')}</button>
+          <button className={btn} onClick={() => toggle('noCooldown')}>{t('Умение без перезарядки')}: {cheats.noCooldown ? t('ВКЛ') : t('ВЫКЛ')}</button>
           <button className={btn} onClick={() => { adminDisable(); setOn(false); }}>{t('Выключить админ-режим')}</button>
         </div>
       )}
