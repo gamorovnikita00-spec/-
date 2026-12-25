@@ -249,7 +249,7 @@ export default function App() {
         {view === 'title' && (
           <div key="title" className="view-in flex min-h-[90vh] w-full flex-col items-center justify-center">
             <div className="title-drop mb-2 text-center">
-              <h1 className="title-glow text-4xl leading-tight sm:text-6xl">EMBER DEPTHS</h1>
+              <h1 className="title-glow text-4xl leading-tight sm:text-6xl">{t('ПИКСЕЛЬНЫЙ РЫЦАРЬ')}</h1>
               <p className="mt-4 text-[10px] text-orange-200 sm:text-xs">{t('пиксельный рогалик · глубины, оружие, боссы')}</p>
             </div>
 

@@ -234,4 +234,5 @@ export const EN_UI: Record<string, string> = {
   "Казна": "Treasury",
   "меньше минуты": "under a minute",
   "{n} мин": "{n} min",
+  "ПИКСЕЛЬНЫЙ РЫЦАРЬ": "PIXEL KNIGHT",
 };
