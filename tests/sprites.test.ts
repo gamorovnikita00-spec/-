@@ -18,4 +18,13 @@ for (const [kind, set] of groups) {
   }
 }
 
+// новогодние шапочки: у всех врагов, кроме финального босса и турели
+import { wearsSantaHat } from '../game/render';
+import { ENEMIES } from '../game/enemies';
+{
+  check('final boss has no santa hat', !wearsSantaHat('finalBoss'));
+  check('turret has no santa hat (no head)', !wearsSantaHat('turret'));
+  const others = Object.values(ENEMIES).filter((d: any) => d.id !== 'finalBoss' && d.id !== 'turret');
+  check('every other enemy wears a santa hat', others.length > 0 && others.every((d: any) => wearsSantaHat(d.id)));
+}
 done('sprites');
