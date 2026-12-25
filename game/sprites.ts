@@ -1,4 +1,4 @@
-import { COMPANION_SPRITES, ENEMY_SPRITES, HERO_SPRITES, NPC_SPRITES, PROP_SPRITES, WEAPON_SPRITES, raster, type SpriteSrc } from './spriteData';
+import { COMPANION_SPRITES, ENEMY_SPRITES, HERO_SPRITES, NPC_SPRITES, PROP_SPRITES, WEAPON_SPRITES, firstVisibleRow, raster, type SpriteSrc } from './spriteData';
 import type { Level } from './level';
 
 export const T = 16;
@@ -9,6 +9,7 @@ export interface Spr {
   w: number;
   h: number;
   pad: number;
+  headY: number; // первая строка с видимым пикселем (пустые строки сверху не считаются)
 }
 
 export const SPR: Record<string, Spr> = {};
@@ -25,10 +26,13 @@ function build(src: SpriteSrc): Spr {
   const flash: HTMLCanvasElement[] = [];
   let w = 0;
   let h = 0;
+  let headY = Infinity;
   for (let i = 0; i < src.frames.length; i++) {
     const r = raster(src, i);
     w = r.w;
     h = r.h;
+    // первая строка с непрозрачным пикселем: по ней ставим шапку на макушку
+    headY = Math.min(headY, firstVisibleRow(r.px, r.w, r.h));
     const c = mk(r.w, r.h);
     const ctx = c.getContext('2d')!;
     const id = ctx.createImageData(r.w, r.h);
@@ -43,7 +47,7 @@ function build(src: SpriteSrc): Spr {
     fx.fillRect(0, 0, r.w, r.h);
     flash.push(f);
   }
-  return { frames, flash, w, h, pad: src.outline === null ? 0 : 1 };
+  return { frames, flash, w, h, pad: src.outline === null ? 0 : 1, headY: headY === Infinity ? 0 : headY };
 }
 
 let inited = false;

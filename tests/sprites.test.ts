@@ -28,10 +28,24 @@ import { ENEMIES } from '../game/enemies';
   check('every other enemy wears a santa hat', others.length > 0 && others.every((d: any) => wearsSantaHat(d.id)));
 }
 // новогодний декор: ёлка и подарки есть как пропы и спрайты; снег детерминирован и в границах
-import { PROP_SPRITES } from '../game/spriteData';
+import { PROP_SPRITES, firstVisibleRow, raster, HERO_SPRITES, ENEMY_SPRITES } from '../game/spriteData';
 import { snowflakes } from '../game/snow';
 import { generateLevel } from '../game/level';
 {
+  // шапка ставится на первый видимый пиксель: у скелета и гоблина есть пустые строки сверху
+  {
+    const r = raster(ENEMY_SPRITES.goblin, 0);
+    const top = firstVisibleRow(r.px, r.w, r.h);
+    const rowHasPixel = (y: number) => Array.from({ length: r.w }, (_, x) => r.px[(y * r.w + x) * 4 + 3]).some((a) => a > 0);
+    check('firstVisibleRow points at a row with a visible pixel', top < r.h && rowHasPixel(top) && (top === 0 || !rowHasPixel(top - 1)), { top });
+    const e = raster(PROP_SPRITES.tree, 0);
+    check('tree sprite top row is the first visible row', firstVisibleRow(e.px, e.w, e.h) === 0, { top: firstVisibleRow(e.px, e.w, e.h) });
+    const blank = new Uint8ClampedArray(4 * 3 * 3);
+    check('an empty raster returns 0', firstVisibleRow(blank, 3, 3) === 0);
+    const one = new Uint8ClampedArray(4 * 3 * 3); one[(2 * 3 + 1) * 4 + 3] = 255;
+    check('the first row with alpha is returned', firstVisibleRow(one, 3, 3) === 2);
+  }
+  check('hero sprite raster is available for head detection', !!raster(HERO_SPRITES.knight, 0).px);
   check('tree prop has a sprite', !!PROP_SPRITES.tree && PROP_SPRITES.tree.w === 16);
   check('gifts prop has a sprite', !!PROP_SPRITES.gifts && PROP_SPRITES.gifts.w === 16);
   const a = snowflakes(3.5, 400, 225, 34);

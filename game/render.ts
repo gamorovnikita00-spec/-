@@ -615,7 +615,8 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
   if (!holdFirst && dieA > 0.2) drawHeld();
   // новогодняя шапочка на макушке (не на умирающих и не на финальном боссе)
   if (wearsSantaHat(def.id) && !e.dead && dieA > 0.9) {
-    const top = by - s.h * sy;
+    // макушка — первый видимый пиксель спрайта, а не верх холста (он может быть выше головы)
+    const top = by - s.h * sy + s.headY * sy;
     drawSantaHat(ctx, e.x, top, def.boss ? 2 : 1);
   }
   // turret barrel
