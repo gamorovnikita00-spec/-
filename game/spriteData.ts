@@ -6,6 +6,7 @@ export interface SpriteSrc {
   pal: Pal;
   outline?: string | null;
   mirror?: boolean;
+  shade?: boolean; // объёмная подсветка краёв (по умолчанию включена)
 }
 
 export const OUTLINE = '#10101a';
@@ -815,6 +816,65 @@ export function raster(src: SpriteSrc, frame: number): Raster {
       const i = ((y + pad) * w + x + pad) * 4;
       px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255;
       solid[(y + pad) * w + x + pad] = 1;
+    }
+  }
+  // объём: расстояние от каждого пикселя до прозрачного фона даёт «поле»;
+  // по его градиенту видно, куда смотрит поверхность. Свет сверху-слева: обращённые к нему части светлее,
+  // обращённые вниз-вправо — темнее. Сверху вниз добавляется лёгкий градиент. Плавно, без ступенек на контуре.
+  if (src.shade !== false) {
+    const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? solid[y * w + x] : 0);
+    const dist = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) dist[i] = solid[i] ? 99 : 0;
+    // расстояние по клеткам (шахматная метрика), два прохода по сетке
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          if (!solid[i]) continue;
+          let d = dist[i];
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx, ny = y + dy;
+            const v = nx >= 0 && ny >= 0 && nx < w && ny < h ? dist[ny * w + nx] : 0;
+            if (v + 1 < d) d = v + 1;
+          }
+          dist[i] = d;
+        }
+      }
+      for (let y = h - 1; y >= 0; y--) {
+        for (let x = w - 1; x >= 0; x--) {
+          const i = y * w + x;
+          if (!solid[i]) continue;
+          let d = dist[i];
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx, ny = y + dy;
+            const v = nx >= 0 && ny >= 0 && nx < w && ny < h ? dist[ny * w + nx] : 0;
+            if (v + 1 < d) d = v + 1;
+          }
+          dist[i] = d;
+        }
+      }
+    }
+    const D = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? Math.min(dist[y * w + x], 6) : 0);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!solid[y * w + x]) continue;
+        const d = Math.min(dist[y * w + x], 6);
+        const gx = D(x + 1, y) - D(x - 1, y);
+        const gy = D(x, y + 1) - D(x, y - 1);
+        const len = Math.hypot(gx, gy);
+        // нормаль наружу; свет сверху-слева
+        const facing = len > 1e-6 ? (-gx / len) * -0.707 + (-gy / len) * -0.707 : 0;
+        const falloff = Math.max(0, 1 - (d - 1) / 4); // у внутренней части почти плоско
+        const top = 1 - y / h;
+        let k = facing * 0.34 * falloff + (top - 0.5) * 0.08;
+        k = Math.max(-0.34, Math.min(0.34, k));
+        if (Math.abs(k) < 0.01) continue;
+        const i = (y * w + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          const v = px[i + c];
+          px[i + c] = k > 0 ? v + (255 - v) * k : v * (1 + k);
+        }
+      }
     }
   }
   if (outline) {
