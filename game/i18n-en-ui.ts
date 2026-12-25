@@ -238,4 +238,8 @@ export const EN_UI: Record<string, string> = {
   "Одно бесплатное вращение в час. Призы — монеты и искры.": "One free spin per hour. Prizes are coins and sparks.",
   "Открыть": "Open",
   "повтор: +{n}": "duplicate: +{n}",
+  "Открыть всё": "Unlock all",
+  "Сбросить прогресс": "Reset progress",
+  "Выключить админ-режим": "Turn off admin mode",
+  "Сбросить весь прогресс? Это нельзя отменить.": "Reset all progress? This cannot be undone.",
 };
