@@ -1550,8 +1550,7 @@ export class Game {
     this.killFlash = e.def.boss ? 1 : 0.45;
     if (this.streak >= 3 && !silent) {
       const mult = this.comboMult();
-      // бонус серии плоский: не растёт с длиной серии, иначе монеты копятся слишком быстро
-      const bonus = mult;
+      const bonus = this.streak * mult;
       this.player.coins += bonus;
       this.stats.coins += bonus;
       if (mult > prevMult) {
@@ -1595,8 +1594,8 @@ export class Game {
     }
   }
 
-  // множитель серии: x1 до 5 убийств, затем x2 и выше не поднимается
-  comboMult() { return Math.min(2, 1 + Math.floor(this.streak / 5)); }
+  // coin multiplier from the current streak: x1 below 5 kills, then x2, x3 ... capped at x4
+  comboMult() { return Math.min(4, 1 + Math.floor(this.streak / 5)); }
 
   spawnPickup(x: number, y: number, type: Pickup['type'], val: number) {
     const a = Math.random() * Math.PI * 2; const s = rnd(30, 90);
