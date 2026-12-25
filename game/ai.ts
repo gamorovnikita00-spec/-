@@ -349,7 +349,6 @@ const FINAL_SEQ: Record<number, string[]> = {
 };
 const FINAL_TIME: Record<string, number> = { wall: 1.6, fissure: 2.4, meteor: 3.0 };
 // длительность кат-сцены смены фазы, с
-const PHASE_CUT = 1.8;
 
 // удар отложенной метки: метеор — взрыв и огненное кольцо, столб — узкий огненный всплеск
 function finalImpact(g: Game, e: Enemy, m: { x: number; y: number; kind: string }) {
@@ -413,33 +412,20 @@ function bossFinal(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
 
   // переход между фазами: короткая неуязвимость и рёв
   if (phase !== e.phase && e.st !== 'phase') {
-    e.phase = phase; e.st = 'phase'; e.stT = PHASE_CUT; e.mx = 0; e.my = 0;
+    e.phase = phase; e.st = 'phase'; e.mx = 0; e.my = 0;
     if (e.shownPhase === undefined) e.shownPhase = phase - 1;
-    // кат-сцена: полосы, замедление на ударе, вспышка и кольцо; облик меняется в середине
-    g.cut = { t: PHASE_CUT, total: PHASE_CUT };
-    g.hitstop = Math.max(g.hitstop, 0.25);
-    e.flash = 0.35;
-    g.fxs.push({ type: 'ring', x: e.x, y: e.y, r0: 8, r1: 120, t: 0, max: 0.7, color: '#ff7a2a' });
     g.banner = { text: FINAL_PHASE_NAMES[phase - 1].toUpperCase(), sub: `Фаза ${phase} из 3`, t: 2.6 };
     finalGuards(g, e, phase === 3 ? 3 : 2);
-    g.shake(14); sfx('boss'); g.pfx(e.x, e.y, 30, '#ff7a2a', 120, 0.6, 2, 0, true);
+    g.startPhaseCut(e, phase); // кат-сцена с диалогом; ИИ босса ждёт её окончания
   }
 
   switch (e.st) {
     case 'phase': {
+      // кат-сцену ведёт движок (updateCut); здесь только страховка, если она уже закончилась
       e.invuln = true; e.warn = 0; e.mx = 0; e.my = 0; e.alpha = 1;
-      // босс приподнимается и опускается за время кат-сцены
-      const prog = Math.min(1, Math.max(0, 1 - e.stT / PHASE_CUT));
-      e.z = 6 + 16 * Math.sin(Math.PI * prog);
-      if (prog >= 0.5 && e.shownPhase !== e.phase) {
-        e.shownPhase = e.phase; e.flash = 0.25; g.shake(10); sfx('boss', 0.8);
-        g.fxs.push({ type: 'ring', x: e.x, y: e.y, r0: 6, r1: 90, t: 0, max: 0.45, color: '#fff4c0' });
-        g.pfx(e.x, e.y, 24, '#ffb040', 110, 0.5, 2, 0, true);
-      }
-      if (e.stT <= 0) { e.invuln = false; e.warn = 0; e.st = 'idle'; e.stT = 0.6; e.n = 0; }
+      if (!g.cut) { e.invuln = false; e.st = 'idle'; e.stT = 0.6; e.n = 0; }
       break;
     }
-      break;
 
     case 'idle':
       e.invuln = false; e.alpha = 1; e.warn = 0;
