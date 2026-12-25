@@ -27,6 +27,35 @@ function humanoid(top: string[], pal: Pal): SpriteSrc {
 }
 
 // ---------- HEROES ----------
+// Ноги героев: полноширинные кадры (16 символов), 6 строк, светлый край, средний тон и тёмный сапог.
+// Цвета ног задаются на каждого героя ключами 1 (свет), 2 (средний), 3 (сапог) — не пересекаются с остальной палитрой.
+type LegSet = { 1: string; 2: string; 3: string };
+const LEGS: Record<string, LegSet> = {
+  rogue: { 1: '#3a4160', 2: '#262b3d', 3: '#101218' },
+  engineer: { 1: '#7f8aa0', 2: '#566074', 3: '#262b3a' },
+  paladin: { 1: '#8fa0c8', 2: '#48526e', 3: '#1d2233' },
+  hunter: { 1: '#3c8657', 2: '#285a3b', 3: '#14161c' },
+  berserker: { 1: '#5a5a6a', 2: '#3a3a48', 3: '#14161c' },
+  raven: { 1: '#2c3f66', 2: '#1e2b48', 3: '#0d1020' },
+  thunder: { 1: '#2f7fd6', 2: '#24508a', 3: '#101a30' },
+  aurel: { 1: '#c99a2e', 2: '#8a6a20', 3: '#1d1608' },
+};
+const LEG_IDLE8 = ['....12..', '....12..', '....22..', '....22..', '...333..', '...333..'];
+const LEG_LIFT8 = ['....12..', '....12..', '....22..', '...333..', '........', '........'];
+const LEG_PASS8 = ['......21', '......22', '......22', '......22', '.....333', '.....333'];
+const legRow = (l8: string, r8: string) => l8 + r8.split('').reverse().join('');
+function heroHumanoid(top: string[], pal: Pal, legs: LegSet): SpriteSrc {
+  const idle = LEG_IDLE8.map((r) => legRow(r, r));
+  const step1 = LEG_IDLE8.map((r, i) => legRow(r, LEG_LIFT8[i]));
+  const step2 = LEG_IDLE8.map((r, i) => legRow(LEG_LIFT8[i], r));
+  const pass = LEG_PASS8.map((r) => legRow(r, r));
+  return {
+    w: 16,
+    frames: [top.concat(idle), top.concat(step1), top.concat(step2), top.concat(pass)],
+    pal: { ...pal, ...legs },
+  };
+}
+
 // Рыцарь: длинные видимые ноги (6 строк) со светлыми наколенниками и тёмными сапогами.
 // Кадры ходьбы: 0 — покой, 1 — левая нога вперёд, 2 — правая нога вперёд, 3 — ноги вместе.
 // Ноги в полной ширине (16 символов), поэтому зеркалирование не портит асимметрию шага.
@@ -73,20 +102,22 @@ const knight: SpriteSrc = {
   pal: { r: '#e0463f', a: '#e4ebf7', b: '#92a3c2', c: '#56627f', k: '#1d2233', w: '#ffffff', g: '#ffc83d', s: '#f1c398', p: '#48526e', q: '#363e55', f: '#262b3d', h: '#c4d2ea' },
 };
 
-const rogue = humanoid(
+const rogue = heroHumanoid(
   [
     '.....ggg', '....gGGG', '...gGGGH', '...gGkkk', '...gksss', '...gkess',
     '...grrrr', '..gGrRrr', '.gGGgrRr', '.sgGGgdd', '.sgGGgGG', '..gGGGGG',
   ],
   { g: '#285a3b', G: '#3c8657', H: '#6cc084', s: '#f0c08c', k: '#17241c', e: '#ffe14a', r: '#d04a3f', R: '#8a2a2a', d: '#7a5530', p: '#2d3140', q: '#202330', f: '#14161c' },
+  LEGS.rogue,
 );
 
-const engineer = humanoid(
+const engineer = heroHumanoid(
   [
     '......oo', '.....ooo', '....oooo', '..OOOOOO', '...mmmmm', '...mdcdd',
     '...mmmmm', '..MMMmmm', '.mMoooyy', '.mMooyyy', '.dM.oooo', '....MMMM',
   ],
   { o: '#ff9a2e', O: '#c96a14', m: '#b3bdd0', M: '#6f7a90', d: '#262b3a', c: '#52f0ff', y: '#ffd93d', p: '#7f8aa0', q: '#566074', f: '#2b3040' },
+  LEGS.engineer,
 );
 
 const wizardTop = [
@@ -417,26 +448,29 @@ WEAPON_SPRITES.lavahammer = { ...WEAPON_SPRITES.hammer, pal: { ...WP, m: '#8a2a0
 
 
 // ---------- новые бойцы (магазин) ----------
-const paladin = humanoid(
+const paladin = heroHumanoid(
   [
     '.....hhh', '....hhhh', '...hhhhh', '...hkkkk', '...hsksk', '...hssss',
     '...wwwww', '..wwgwww', '.bbwgwwbb', '.bbbbbbbb', '.bbbbbbbb', '..bbbbbb',
   ],
   { h: '#ffd23f', k: '#1d2233', s: '#f1c398', w: '#f4f7ff', g: '#ffc83d', b: '#4a6fd6', p: '#48526e', q: '#363e55', f: '#262b3d' },
+  LEGS.paladin,
 );
-const hunter = humanoid(
+const hunter = heroHumanoid(
   [
     '.....rF.', '....tttt', '..TTTTTT', '...tsss.', '...tsks.', '...tsss.',
     '...llll.', '..lLLLl.', '.lLLLLLl', '.dLLLLLd', '.dLLLLLd', '..dddddd',
   ],
   { r: '#e0463f', F: '#ffffff', t: '#7a4a22', T: '#4d2e14', s: '#f0c08c', k: '#1d1a14', l: '#3c8657', L: '#285a3b', d: '#7a5530', p: '#2d3140', q: '#202330', f: '#14161c' },
+  LEGS.hunter,
 );
-const berserker = humanoid(
+const berserker = heroHumanoid(
   [
     'h......h', 'hR....Rh', '.RRRRRR.', '.RkkkkR.', '..sesse.', '..snnns.',
     '..aaaaa.', '.aaAaAaa', '.aaaaaaa', '.AaaaaaA', '..AAAAA.', '...AAA..',
   ],
   { h: '#f0ebdc', R: '#8f2424', k: '#1a0c0c', s: '#e0a070', e: '#ff4a4a', n: '#8a8a9a', a: '#6d1f1f', A: '#3a1010', p: '#2d3140', q: '#202330', f: '#14161c' },
+  LEGS.berserker,
 );
 
 // ---------- NPC лобби ----------
@@ -471,30 +505,33 @@ export const COMPANION_SPRITES: Record<string, SpriteSrc> = {
 };
 
 // Ворон (эпический): тёмный плащ с капюшоном
-const raven = humanoid(
+const raven = heroHumanoid(
   [
     '..dddd..', '.dddddd.', '.dsksksd', '.dsssdd.', '..ssss..', '..eeee..',
     '.ddddddd', '.ddeedd.', 'ddddddd.', 'dddddddd', '.dddddd.', '..dddd..',
   ],
   { d: '#2c3f66', s: '#e0c3a0', k: '#0d1020', e: '#1a2238' },
+  LEGS.raven,
 );
 
 // Грон (мифический): синий маг бури с жёлтой молнией на груди
-const thunder = humanoid(
+const thunder = heroHumanoid(
   [
     '..hhhh..', '.hhhhhh.', '.hsksksh', '.hssssh.', '..ssss..', '.yyyyyy.',
     '.bbbbbb.', 'bbbbbbbb', 'bbbbbbbb', 'bbbyybbb', 'bbbbbbbb', '.bbbbbb.',
   ],
   { h: '#3a5a9a', s: '#e8d2b0', k: '#101a30', y: '#ffe36b', b: '#2f7fd6' },
+  LEGS.thunder,
 );
 
 // Аврелия (легендарный): золотой доспех, белая накидка
-const aurel = humanoid(
+const aurel = heroHumanoid(
   [
     '..gggg..', '.gGGGGg.', '.gsksksg', '.gssssg.', '..ssss..', '.GgGGgG.',
     '.wwwwww.', 'wwwwwwww', 'wwgwwgww', 'wwwwwwww', '.wwwwww.', '..gggg..',
   ],
   { g: '#c99a2e', G: '#ffd966', s: '#f2d6b8', k: '#1d1608', w: '#f0f0f8' },
+  LEGS.aurel,
 );
 
 export const HERO_SPRITES: Record<string, SpriteSrc> = { knight, rogue, wizard, engineer, paladin, hunter, berserker, raven, thunder, aurel };

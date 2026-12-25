@@ -12,9 +12,11 @@ import {
 } from './game/meta';
 import { RARITIES, RARITY_BY_ID, CHEST_POOL, CHEST_PRICE } from './game/rarity';
 import type { HeroDef } from './game/types';
-import { WHEEL_PRIZES, wheelReadyIn, formatWait, prizeLabel } from './game/wheel';
+import { WHEEL_PRIZES, wheelReadyIn, formatWait } from './game/wheel';
 import { openChest, spinWheel } from './game/meta';
 import { Overlay, Snow, Sprite, Stat } from './ui';
+import { CoinIcon, SparkIcon } from './game/icons';
+import type { WheelPrize } from './game/wheel';
 
 type Dialog = 'elder' | 'merchant' | 'smith' | 'chest' | 'wheel' | null;
 
@@ -119,7 +121,7 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFlo
               <button className="px-btn alt text-[9px]" disabled={startFloor >= maxFloor} onClick={() => { setStartFloor(startFloor + 1); sfx('click', 0.5); }}>▶</button>
             </div>
           )}
-          <div className="px-panel wallet flex items-center gap-2 px-3 py-2 text-[10px] text-yellow-100">🪙 <span>{meta.wallet}</span></div>
+          <div className="px-panel wallet flex items-center gap-2 px-3 py-2 text-[10px] text-yellow-100"><CoinIcon size={16} /> <span>{meta.wallet}</span></div>
           <div className="px-panel flex items-center gap-2 border-[#5ef2ff] px-3 py-2 text-[10px] text-cyan-100">💎 <span>{meta.gems}</span></div>
         </div>
       </div>
@@ -174,7 +176,7 @@ function QuestCard({ q, t: totals, claimed, onClaim }: { q: { id: string; title:
     <div className="px-panel flex flex-col gap-2 p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[10px] text-yellow-100">{t(q.title)}</div>
-        <div className="text-right text-[8px] text-orange-300">+{q.reward} 🪙{q.gems ? ` +${q.gems} 💎` : ''}</div>
+        <div className="text-right text-[8px] text-orange-300">+{q.reward} <CoinIcon size={10} />{q.gems ? ` +${q.gems} 💎` : ''}</div>
       </div>
       <p className="text-[8px] leading-4 text-slate-300">{t(q.desc)}</p>
       <div className="h-3 border-2 border-black bg-black/50">
@@ -217,7 +219,7 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
                   <div className="mt-1 min-h-[24px] text-center text-[7px] leading-3 text-slate-400">{t(h.skillName)}: {t(h.skillDesc)}</div>
                   <button disabled={owned} onClick={() => act(buyHero(meta, h.id))}
                     className={`mt-2 w-full border-2 px-2 py-1 text-[8px] ${owned ? 'border-slate-700 text-slate-500' : meta.wallet >= (h.price ?? 0) ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
-                    {owned ? t('куплен') : `${h.price ?? 0} 🪙`}
+                    {owned ? t('куплен') : <>{h.price ?? 0} <CoinIcon size={10} /></>}
                   </button>
                 </div>
               );
@@ -237,7 +239,7 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
                   <div className="mt-2 text-center text-[7px] leading-3 text-slate-400">{t(w.desc)}</div>
                   <button disabled={owned} onClick={() => act(buyWeapon(meta, w.id))}
                     className={`mt-3 w-full border-2 px-2 py-1 text-[8px] ${owned ? 'border-slate-700 text-slate-500' : meta.wallet >= price ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
-                    {owned ? t('куплено') : `${price} 🪙`}
+                    {owned ? t('куплено') : <>{price} <CoinIcon size={10} /></>}
                   </button>
                 </div>
               );
@@ -265,7 +267,7 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
                       {!owned ? (
                         <button onClick={() => act(buyCosmetic(meta, c.id))}
                           className={`mt-3 w-full border-2 px-2 py-1 text-[8px] ${meta.sparks >= c.price ? 'border-fuchsia-300 bg-[#4a1d5a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
-                          {c.price} 🔶
+                          {c.price} <SparkIcon size={10} />
                         </button>
                       ) : (
                         <button onClick={() => act(toggleCosmetic(meta, c.id))}
@@ -465,12 +467,12 @@ function ChestPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
         {dropHero && drop && !opening && (
           <div className="text-center">
             <div className="text-[11px]" style={{ color: RARITY_BY_ID[drop.rarity].color }}>{t(RARITY_BY_ID[drop.rarity].name)}: {t(dropHero.name)} — {t(dropHero.title)}</div>
-            {drop.refund > 0 && <div className="mt-1 text-[8px] text-orange-300">{t('повтор: +{n} 🪙', { n: drop.refund })}</div>}
+            {drop.refund > 0 && <div className="mt-1 text-[8px] text-orange-300">{t('повтор: +{n}', { n: drop.refund })} <CoinIcon size={10} /></div>}
           </div>
         )}
         <button disabled={!can} onClick={open}
           className={`border-2 px-4 py-2 text-[9px] ${can ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
-          {opening ? t('Открываем…') : t('Открыть · {n} 🪙', { n: CHEST_PRICE })}
+          {opening ? t('Открываем…') : <>{t('Открыть')} · {CHEST_PRICE} <CoinIcon size={12} /></>}
         </button>
       </div>
       <div className="mb-3 text-[10px] text-orange-300">{t('Шансы редкости')}</div>
@@ -481,7 +483,7 @@ function ChestPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
             <div key={r.id} className="px-panel p-2 text-[8px] leading-4">
               <div style={{ color: r.color }}>{t(r.name)} · {r.weight}%</div>
               <div className="text-slate-400">{names || '—'}</div>
-              <div className="text-slate-500">{t('повтор: +{n} 🪙', { n: r.dupe })}</div>
+              <div className="text-slate-500">{t('повтор: +{n}', { n: r.dupe })} <CoinIcon size={10} /></div>
             </div>
           );
         })}
@@ -496,6 +498,7 @@ function WheelPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   const [now, setNow] = useState(() => Date.now());
   const [angle, setAngle] = useState(0);
   const [spinning, setSpinning] = useState(false);
+  const [won, setWon] = useState<{ prize: WheelPrize; n: number } | null>(null);
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const left = wheelReadyIn(meta.wheelAt, now);
   const slice = 360 / WHEEL_PRIZES.length;
@@ -503,20 +506,38 @@ function WheelPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
     const r = spinWheel(meta, Date.now());
     if (!r.ok) { act(r); return; }
     setSpinning(true);
+    setWon(null);
     // крутим несколько оборотов и останавливаем стрелку на выигранном секторе
     const center = r.index * slice + slice / 2;
     const base = Math.ceil(angle / 360) * 360;
     setAngle(base + 1440 + (360 - center));
-    setTimeout(() => { act(r); setSpinning(false); sfx('pick'); }, 3200);
+    setTimeout(() => { act(r); setSpinning(false); setWon({ prize: r.prize, n: Date.now() }); sfx('pick'); }, 3200);
   };
   const gradient = `conic-gradient(${WHEEL_COLORS.map((c, i) => `${c} ${i * (100 / WHEEL_COLORS.length)}% ${(i + 1) * (100 / WHEEL_COLORS.length)}%`).join(', ')})`;
   return (
     <div>
-      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{t('Одно бесплатное вращение в час. Призы — монеты 🪙 и искры 🔶.')}</p>
-      <div className="relative mx-auto mb-4 h-[200px] w-[200px]">
+      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{t('Одно бесплатное вращение в час. Призы — монеты и искры.')}</p>
+      <div className="relative mx-auto mb-3 h-[200px] w-[200px]">
         <div className="absolute left-1/2 -top-2 z-10 -translate-x-1/2 text-[14px] text-yellow-300">▼</div>
-        <div className="h-full w-full rounded-full border-4 border-[#3a2a18]"
-          style={{ background: gradient, transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 3.2s cubic-bezier(0.2, 0.7, 0.1, 1)' : 'none' }} />
+        <div className="relative h-full w-full rounded-full border-4 border-[#3a2a18]"
+          style={{ background: gradient, transform: `rotate(${angle}deg)`, transition: spinning ? 'transform 3.2s cubic-bezier(0.2, 0.7, 0.1, 1)' : 'none' }}>
+          {WHEEL_PRIZES.map((p, i) => (
+            <div key={i} className="pointer-events-none absolute inset-0" style={{ transform: `rotate(${i * slice + slice / 2}deg)` }}>
+              <div className="absolute left-1/2 top-[16px] flex -translate-x-1/2 flex-col items-center gap-[2px] text-[10px] text-white"
+                style={{ textShadow: '1px 1px 0 #000, -1px 0 0 #000, 0 -1px 0 #000' }}>
+                <span>{p.amount}</span>
+                {p.kind === 'coins' ? <CoinIcon size={14} /> : <SparkIcon size={14} />}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mb-3 flex h-7 items-center justify-center">
+        {won && !spinning && (
+          <span key={won.n} className="pop-in inline-flex items-center gap-2 text-[13px] text-yellow-200">
+            +{won.prize.amount} {won.prize.kind === 'coins' ? <CoinIcon size={16} /> : <SparkIcon size={16} />}
+          </span>
+        )}
       </div>
       <div className="flex flex-col items-center gap-2">
         <div className="text-[9px] text-slate-300">
@@ -526,9 +547,6 @@ function WheelPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
           className={`border-2 px-4 py-2 text-[9px] ${left <= 0 && !spinning ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
           {spinning ? t('Крутится…') : t('Крутить')}
         </button>
-      </div>
-      <div className="mt-5 text-center text-[8px] leading-5 text-slate-400">
-        {WHEEL_PRIZES.map((p) => `${prizeLabel(p)} (${p.weight}%)`).join(' · ')}
       </div>
     </div>
   );
