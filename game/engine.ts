@@ -77,6 +77,7 @@ export class Game {
   companion: string | null = null;
   trailColor: string | null = null;
   ghostT = 0; // таймер цветных силуэтов при ходьбе (косметика-след)
+  fireRings: { x: number; y: number; t: number; cd: number }[] = []; // огненные кольца финального босса: жгут, если наступить
   tracerId: string | null = null;
 
   constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null; cosmetics?: { trail?: string | null; tracer?: string | null } } = {}) {
@@ -129,7 +130,7 @@ export class Game {
     this.level = lv;
     this.mapCv = renderMap(lv, THEMES[lv.theme]);
     this.mapCtx = this.mapCv.getContext('2d')!;
-    this.enemies = []; this.bullets = []; this.parts = []; this.fxs = []; this.texts = []; this.pickups = [];
+    this.enemies = []; this.bullets = []; this.parts = []; this.fxs = []; this.texts = []; this.pickups = []; this.fireRings = [];
     this.drops = []; this.chests = []; this.props = []; this.turrets = []; this.propMap.clear();
     this.boss = null; this.portal = null; this.curRoom = null;
     for (const ps of lv.props) {
@@ -501,6 +502,7 @@ export class Game {
     this.updateEnemies(dt);
     this.updateTurrets(dt);
     this.updateBullets(dt);
+    this.updateFireRings(dt);
     // убитые враги доигрывают анимацию смерти (~0.34 с) и только потом уходят из списка
     for (const e of this.enemies) if (e.dead && e.dying > 0) e.dying = Math.max(0, e.dying - dt);
     if (this.enemies.some((e) => e.dead && e.dying <= 0)) this.enemies = this.enemies.filter((e) => !e.dead || e.dying > 0);
@@ -1736,6 +1738,17 @@ export class Game {
   }
 
   // ------------------------------------------------------------ bullets
+  // огненные кольца: стоя в полосе кольца, игрок получает урон раз в полсекунды
+  updateFireRings(dt: number) {
+    const p = this.player;
+    for (const r of this.fireRings) {
+      r.t -= dt; r.cd -= dt;
+      const d = Math.hypot(p.x - r.x, p.y - r.y);
+      if (d > 16 && d < 30 && r.cd <= 0) { r.cd = 0.5; this.hurtPlayer(1, r.x, r.y); }
+    }
+    if (this.fireRings.length) this.fireRings = this.fireRings.filter((r) => r.t > 0);
+  }
+
   updateBullets(dt: number) {
     const p = this.player;
     const lv = this.level;
