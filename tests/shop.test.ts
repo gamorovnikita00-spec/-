@@ -96,7 +96,7 @@ if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNo
   const r0 = buyCosmetic(m, 'trail-frost');
   check('cosmetic: cannot buy without sparks', !r0.ok);
   m = { ...m, sparks: 300 };
-  check('cosmetic: sparks start at 300 in test, no coins/gems', m.sparks === 300 && m.wallet === 0 && m.gems === 0);
+  check('cosmetic: test sets 300 sparks, no coins/gems', m.sparks === 300 && m.wallet === 0 && m.gems === 0);
   const r1 = buyCosmetic(m, 'tracer-rainbow');
   check('cosmetic: rainbow tracer costs 200 sparks', r1.ok && r1.meta.sparks === 100 && r1.meta.cosmetics.includes('tracer-rainbow'));
   m = r1.ok ? r1.meta : m;
@@ -140,4 +140,10 @@ if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNo
   check('engine: no cosmetic -> no walking ghosts', plain.player.trail.length === 0);
 }
 
+// искры из испытаний банкуются в мету
+{
+  const b = bankRun(defaultMeta(), { coins: 0, sparks: 7, killsBy: {}, floor: 1, won: false });
+  check('bankRun banks run sparks', b.sparks === 7, { sparks: b.sparks });
+  check('bankRun without sparks keeps balance', bankRun(b, { coins: 0, killsBy: {}, floor: 1, won: false }).sparks === 7);
+}
 done('shop');

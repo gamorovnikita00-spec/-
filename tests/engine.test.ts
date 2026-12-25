@@ -331,4 +331,34 @@ import { done } from './stub';
   g.fireRings = [];
 }
 
+// ---- испытания: комната с таймером выживания, награда искрами
+{
+  const gt = new Game(cvStub(), cvStub(), HEROES[0], { onDead: noop, onWin: noop, onPerks: noop, onPause: noop });
+  let trialFloors = 0, badTrial = 0;
+  for (let f = 1; f <= 6; f++) {
+    for (let k = 0; k < 6; k++) {
+      gt.loadFloor(f);
+      const trials = gt.level.rooms.filter((r) => r.trial);
+      if (trials.length) trialFloors++;
+      for (const r of trials) if (r.type !== 'combat' || r.id === 0) badTrial++;
+    }
+  }
+  check('trial rooms are only ordinary combat rooms (never start/boss/treasure)', badTrial === 0, { badTrial });
+  check('trial rooms appear on some floors but not all', trialFloors > 0 && trialFloors < 36, { trialFloors });
+
+  gt.loadFloor(1); gt.state = 'playing'; gt.perkDelay = -1;
+  const tr = gt.level.rooms.find((r) => r.id !== 0 && r.type === 'combat')!;
+  tr.trial = true; tr.waves = 999;
+  const sp0 = gt.stats.sparks;
+  gt.player.x = (tr.x + tr.w / 2) * 16; gt.player.y = (tr.y + tr.h / 2) * 16;
+  gt.enemies = gt.enemies.filter((e) => e.room !== tr.id);
+  for (let t = 0; t < 20 * 2; t++) { gt.player.invuln = 5; gt.update(1 / 20); }
+  check('trial room activates on entry', tr.state === 'active' && tr.trialT! > 25, { state: tr.state, trialT: tr.trialT });
+  for (let t = 0; t < 20 * 32 && tr.state !== 'cleared'; t++) { gt.player.invuln = 5; gt.player.hp = gt.player.maxHp; gt.update(1 / 20); }
+  check('trial clears after 30 s survived', tr.state === 'cleared');
+  const gain = gt.stats.sparks - sp0;
+  check('trial pays 5-10 sparks', gain >= 5 && gain <= 10, { gain });
+  check('statsNow exposes sparks', gt.statsNow().sparks === gt.stats.sparks);
+}
+
 done('engine');

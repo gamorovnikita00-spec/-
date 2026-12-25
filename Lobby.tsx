@@ -228,7 +228,7 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
 
       {tab === 'cosmetics' && (
         <>
-          <p className="mb-3 text-center text-[9px] leading-5 text-fuchsia-100">Искры 🔶: {meta.sparks}. След героя и цвет пуль. Не влияет на бой.</p>
+          <p className="mb-3 text-center text-[9px] leading-5 text-fuchsia-100">Искры 🔶: {meta.sparks}. След героя и цвет пуль. Не влияет на бой. Получаются за испытания в походе.</p>
           {(['trail', 'tracer'] as const).map((kind) => (
             <div key={kind} className="mb-5">
               <div className="mb-2 text-[10px] text-fuchsia-200">{kind === 'trail' ? 'След героя' : 'Трассер пуль'}</div>

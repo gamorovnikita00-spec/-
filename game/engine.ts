@@ -11,7 +11,7 @@ import { getSettings } from './settings';
 import { COMPANION_BY_ID } from './companions';
 import type { Bullet, Chest, Enemy, Fx, FloatText, HeroDef, Particle, Pickup, Player, Prop, Turret, WeaponDrop } from './types';
 
-export interface Stats { kills: number; coins: number; time: number; floor: number; hero: string; best: number; streak: number; killsBy: Record<string, number> }
+export interface Stats { kills: number; coins: number; time: number; sparks: number; floor: number; hero: string; best: number; streak: number; killsBy: Record<string, number> }
 export interface Callbacks {
   onDead: (s: Stats) => void;
   onWin: (s: Stats) => void;
@@ -23,6 +23,8 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const rndi = (a: number, b: number) => Math.floor(rnd(a, b + 1));
 // боссы идут по кругу: по одному на этаж, после четвёртого снова с начала
 const BOSS_ORDER = ['slimeKing', 'lich', 'boneKing', 'ogreTyrant'];
+// испытание: сколько секунд нужно продержаться в комнате с волнами
+const TRIAL_TIME = 30;
 // на последнем этаже (WIN_FLOOR) ждёт финальный босс
 const ENEMY_COLORS: Record<string, string> = {
   finalBoss: '#ff7a2a',
@@ -50,7 +52,7 @@ export class Game {
   pickups: Pickup[] = []; drops: WeaponDrop[] = []; chests: Chest[] = []; props: Prop[] = []; turrets: Turret[] = [];
   propMap = new Map<number, Prop>();
   cam = { x: 0, y: 0 }; shakeT = 0; time = 0; hitstop = 0;
-  stats = { kills: 0, coins: 0, time: 0 };
+  stats = { kills: 0, coins: 0, time: 0, sparks: 0 };
   killsBy: Record<string, number> = {};
   boss: Enemy | null = null;
   portal: { x: number; y: number; t: number } | null = null;
@@ -1227,6 +1229,10 @@ export class Game {
     if (inside && inside.state === 'idle' && (inside.type === 'combat' || inside.type === 'boss')) {
       inside.state = 'active';
       inside.delay = 0.7;
+      if (inside.trial) {
+        inside.trialT = TRIAL_TIME;
+        this.banner = { text: 'ИСПЫТАНИЕ', sub: `Продержись ${TRIAL_TIME} секунд`, t: 2.5 };
+      }
       this.setDoors(inside, true);
       sfx('door');
       if (inside.type === 'boss') { sfx('boss'); this.shake(4); }
@@ -1234,6 +1240,10 @@ export class Game {
     for (const r of this.level.rooms) {
       if (r.state !== 'active') continue;
       if (r.delay > 0) { r.delay -= dt; if (r.delay <= 0) this.spawnWave(r); continue; }
+      if (r.trial) {
+        r.trialT = (r.trialT ?? TRIAL_TIME) - dt;
+        if (r.trialT <= 0) { this.clearRoom(r); continue; }
+      }
       const alive = this.enemies.some((e) => !e.dead && e.room === r.id);
       if (alive) r.emptyT = 0;
       else if (r.wave < r.waves) { r.delay = 0.9; r.emptyT = 0; }
@@ -1321,6 +1331,12 @@ export class Game {
     r.state = 'cleared';
     this.setDoors(r, false);
     sfx('door', 0.7);
+    if (r.trial) {
+      const n = 5 + Math.floor(Math.random() * 6); // 5–10 искр за испытание
+      this.stats.sparks += n;
+      this.banner = { text: 'ИСПЫТАНИЕ ПРОЙДЕНО', sub: `+${n} 🔶`, t: 2.5 };
+      sfx('coin', 0.9);
+    }
     // vacuum: leftover loot flies to the player from anywhere
     this.vacuumT = 3;
     const cx = (r.x + r.w / 2) * T; const cy = (r.y + r.h / 2) * T;
@@ -1386,7 +1402,7 @@ export class Game {
   }
 
   statsNow(): Stats {
-    return { kills: this.stats.kills, coins: this.player.coins, time: this.stats.time, floor: this.floor, hero: this.player.hero.name, best: this.bestFloor, streak: this.bestStreak, killsBy: { ...this.killsBy } };
+    return { kills: this.stats.kills, coins: this.player.coins, time: this.stats.time, sparks: this.stats.sparks, floor: this.floor, hero: this.player.hero.name, best: this.bestFloor, streak: this.bestStreak, killsBy: { ...this.killsBy } };
   }
 
   // ------------------------------------------------------------ enemies

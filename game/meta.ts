@@ -212,7 +212,7 @@ export function countRun(m: Meta): Meta {
 
 // Учёт похода. Передаём ПРИРОСТ с прошлого учёта (монеты, убийства), поэтому
 // один и тот же поход можно учитывать несколько раз (победа, потом смерть) без двойного счёта.
-export function bankRun(m: Meta, d: { coins: number; killsBy: Record<string, number>; floor: number; won: boolean }): Meta {
+export function bankRun(m: Meta, d: { coins: number; sparks?: number; killsBy: Record<string, number>; floor: number; won: boolean }): Meta {
   const killsBy = { ...m.totals.killsBy };
   for (const [k, v] of Object.entries(d.killsBy)) killsBy[k] = (killsBy[k] || 0) + Math.max(0, v);
   const coins = Math.max(0, d.coins);
@@ -223,6 +223,7 @@ export function bankRun(m: Meta, d: { coins: number; killsBy: Record<string, num
     ...m,
     wallet: m.wallet + coins,
     gems: m.gems + gems,
+    sparks: m.sparks + Math.max(0, d.sparks ?? 0), // искры — только за испытания
     totals: {
       ...m.totals,
       coinsEarned: m.totals.coinsEarned + coins,

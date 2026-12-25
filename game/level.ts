@@ -25,6 +25,8 @@ export interface Room {
   parent: number;
   delay: number;
   emptyT: number;
+  trial?: boolean; // испытание: выжить TRIAL_TIME секунд, награда искрами
+  trialT?: number;
 }
 
 export interface PropSpawn { tx: number; ty: number; kind: 'crate' | 'barrel' | 'pillar' }
@@ -78,6 +80,9 @@ export function generateLevel(floor: number): Level {
   const leaves = cells.map((_, i) => i).filter((i) => i !== 0 && i !== boss && !hasChild[i]);
   const others = cells.map((_, i) => i).filter((i) => i !== 0 && i !== boss);
   const treasure = leaves.length ? leaves[rnd(0, leaves.length - 1)] : others[rnd(0, others.length - 1)];
+  // испытание: на половине этажей одна боевая комната (не старт, не босс, не сокровищница)
+  const trialCand = cells.map((_, i) => i).filter((i) => i !== 0 && i !== boss && i !== treasure);
+  const trial = Math.random() < 0.5 && trialCand.length ? trialCand[rnd(0, trialCand.length - 1)] : -1;
 
   const rooms: Room[] = cells.map((c, i) => {
     const type: RoomType = i === 0 ? 'start' : i === boss ? 'boss' : i === treasure ? 'treasure' : 'combat';
@@ -90,7 +95,8 @@ export function generateLevel(floor: number): Level {
     const ccy = c.gy * CH + CH / 2;
     return {
       id: i, type, x: ccx - w / 2, y: ccy - h / 2, w, h, state: type === 'combat' || type === 'boss' ? 'idle' : 'cleared',
-      wave: 0, waves: type === 'boss' ? 1 : 2 + (floor >= 3 ? 1 : 0), visited: false, doors: [], gx: c.gx, gy: c.gy, parent: c.parent, delay: 0, emptyT: 0,
+      wave: 0, waves: type === 'boss' ? 1 : i === trial ? 999 : 2 + (floor >= 3 ? 1 : 0), visited: false, doors: [], gx: c.gx, gy: c.gy, parent: c.parent, delay: 0, emptyT: 0,
+      trial: i === trial, trialT: 0,
     };
   });
 
