@@ -60,10 +60,22 @@ function heroHumanoid(top: string[], pal: Pal, legs: LegSet): SpriteSrc {
 // Рыцарь: длинные видимые ноги (6 строк) со светлыми наколенниками и тёмными сапогами.
 // Кадры ходьбы: 0 — покой, 1 — левая нога вперёд, 2 — правая нога вперёд, 3 — ноги вместе.
 // Ноги в полной ширине (16 символов), поэтому зеркалирование не портит асимметрию шага.
-const KNIGHT_TOP =   [
-    '......rr', '.....rrr', '....bbaa', '...baaaa', '...bkkkk', '...bkwkk',
-    '...bbaaa', '..ccbbbb', '.ccbbaag', '.sccbbag', '.sc.bbbb', '....cccg',
-  ];
+// Верх рыцаря нарисован вручную полной шириной (16 пикселей): свет слева сверху, поэтому
+// левая сторона светлее, правая темнее. Оттенки: A/a — блик и свет, b/B — основной, c/d — тень.
+const KNIGHT_TOP: string[] = [
+  '......RRrr......',
+  '.....RRRRrrr....',
+  '...AAAaabbbcc...',
+  '...AaaaabbbccD..',
+  '...akkkkkkkkcd..',
+  '...bkkwkkkkkcdd.',
+  '...bbbbbbbbccdd.',
+  '..bBBaaabbbcdd..',
+  '.ccBbGggggGbcdd.',
+  '.scbbbbbbbbbcSs.',
+  '.sSbbbbbbbbbcSs.',
+  '..cccggggGcccd..',
+];
 const knight: SpriteSrc = {
   w: 16,
   frames: [
@@ -100,7 +112,7 @@ const knight: SpriteSrc = {
       '.....kkkkkk.....',
     ]),
   ],
-  pal: { r: '#e0463f', a: '#e4ebf7', b: '#92a3c2', c: '#56627f', k: '#1d2233', w: '#ffffff', g: '#ffc83d', s: '#f1c398', p: '#48526e', q: '#363e55', f: '#262b3d', h: '#c4d2ea' },
+  pal: { R: '#f0584f', r: '#a4302b', A: '#f7faff', a: '#d5deef', b: '#97a6c6', B: '#b9c6e0', c: '#6a7898', d: '#434d69', k: '#1d2233', w: '#ffffff', g: '#ffd23f', G: '#b8862a', s: '#f1c398', S: '#c48a5c', h: '#c4d2ea', p: '#48526e', q: '#363e55', f: '#262b3d' },
 };
 
 const rogue = heroHumanoid(
