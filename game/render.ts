@@ -132,6 +132,9 @@ export function drawGame(g: Game) {
   const camY = Math.round(g.cam.y - H / 2 + sy);
   ctx.save();
   ctx.translate(-camX, -camY);
+  // кат-сцена: наезд камеры к центру экрана
+  const zoom = g.cut ? g.cut.zoom : 1;
+  if (zoom !== 1) { const ox = camX + W / 2; const oy = camY + H / 2; ctx.translate(ox, oy); ctx.scale(zoom, zoom); ctx.translate(-ox, -oy); }
 
   // map
   const x0 = Math.max(0, camX); const y0 = Math.max(0, camY);
@@ -516,7 +519,9 @@ function drawHeldWeapons(ctx: CanvasRenderingContext2D, g: Game) {
 
 function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
   const def = e.def;
-  const s = SPR[def.sprite];
+  // финальный босс меняет облик с фазой: 1 — базовый, 2 и 3 — свои спрайты
+  const ph = e.shownPhase ?? e.phase;
+  const s = SPR[def.id === 'finalBoss' && ph > 1 ? 'e_finalBoss' + ph : def.sprite];
   const bottom = e.y + e.r + 2;
   if (e.spawn > 0) {
     const k = 1 - e.spawn / 1.0;
@@ -890,6 +895,30 @@ function drawUI(g: Game, camX: number, camY: number) {
     }
   }
 
+  // кат-сцена смены фазы: чёрные полосы сверху и снизу, въезжают и уезжают
+  if (g.cut && g.cut.bars > 0.01) {
+    const bar = Math.round(h * 0.13 * g.cut.bars);
+    c.globalAlpha = 1;
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, w, bar);
+    c.fillRect(0, h - bar, w, bar);
+  }
+  // диалог кат-сцены: плашка внизу, реплика печатается по буквам
+  if (g.cut && g.cut.stage === 'talk' && g.cut.lines.length) {
+    const cut = g.cut; const L = cut.lines[cut.li];
+    const bw = Math.round(w * 0.8); const bh = Math.round(S * 17);
+    const bx = Math.round((w - bw) / 2); const by = h - bh - Math.round(S * 5);
+    c.globalAlpha = 0.9; c.fillStyle = '#0a0810'; c.fillRect(bx, by, bw, bh);
+    c.globalAlpha = 1; c.strokeStyle = L.who === 'boss' ? '#a4501e' : '#3f7f96'; c.lineWidth = Math.max(1, S / 2);
+    c.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+    const name = L.who === 'boss' ? cut.boss.def.name : g.player.hero.name;
+    txt(c, name, bx + S * 5, by + S * 5, Math.round(S * 4.2), L.who === 'boss' ? '#ff9a4a' : '#9fe3ff', 'left');
+    const shown = L.text.slice(0, Math.floor(cut.chars));
+    txt(c, shown, bx + S * 5, by + S * 10, Math.round(S * 4), '#f4ecd8', 'left', true, bw - S * 10);
+    if (cut.chars >= L.text.length) {
+      txt(c, 'E / Enter / клик — дальше', bx + bw - S * 5, by + bh - S * 3, Math.round(S * 3), '#9a8f7a', 'right');
+    }
+  }
   // banner
   if (g.banner) {
     const a = Math.min(1, g.banner.t * 1.5, (3 - g.banner.t) * 3 + 0.2);

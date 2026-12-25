@@ -36,6 +36,7 @@ const T = 16;
 {
   g.state = 'playing'; g.perkDelay = -1; g.bullets = [];
   g.player.weapons[0] = mkWeapon('pistol'); g.player.cur = 0;
+  const rnd0 = Math.random; Math.random = () => 0.99; // без случайных критов, иначе тест на урон моргает
   g.player.mods.bounce = 0; g.player.mods.blast = 0; g.player.mods.wdmg = 1;
   anyG.fireWeapon(g.player.weapons[0], 1, true);
   const plain = g.bullets.filter((b: any) => b.friendly).map((b: any) => ({ bounce: b.bounce, dmg: b.dmg }));
@@ -44,6 +45,7 @@ const T = 16;
   anyG.fireWeapon(g.player.weapons[0], 1, true);
   const buffed = g.bullets.filter((b: any) => b.friendly);
   check('buffed bullets bounce +2 and explode', buffed.length > 0 && buffed.every((b: any) => b.bounce === plain[0].bounce + 2 && b.blast === 22), { plain, buffed: buffed.map((b: any) => ({ bounce: b.bounce, blast: b.blast })) });
+  Math.random = rnd0;
   check('buffed bullets deal +25% damage', buffed.length > 0 && Math.abs(buffed[0].dmg / plain[0].dmg - 1.25) < 0.01, { plain: plain[0], buffed: buffed[0] && buffed[0].dmg });
   g.player.mods.bounce = 0; g.player.mods.blast = 0; g.player.mods.wdmg = 1; g.bullets = [];
 }
@@ -233,8 +235,8 @@ for (const floor of [2, 3]) {
     g.player.x = (br.x + br.w / 2) * T; g.player.y = (br.y + br.h / 2) * T;
     for (let i = 0; i < 600 && !g.boss; i++) { g.player.hp = 9; anyG.update(1 / 60); }
     const b = g.boss!;
-    for (let i = 0; i < 3000 && !b.dead; i++) { g.player.hp = 9; b.invuln = false; b.spawn = 0; g.damageEnemy(b, 30, { crit: false }); anyG.update(1 / 60); }
-    for (let i = 0; i < 140; i++) { g.player.hp = 9; anyG.update(1 / 60); }
+    for (let i = 0; i < 3000 && !b.dead; i++) { g.player.hp = 9; if (g.cut) { g.cutAdvance(); anyG.update(1 / 60); continue; } b.invuln = false; b.spawn = 0; g.damageEnemy(b, 30, { crit: false }); anyG.update(1 / 60); }
+    for (let i = 0; i < 140; i++) { g.player.hp = 9; if (g.cut) g.cutAdvance(); anyG.update(1 / 60); }
     if (f < 6) { drain(); if (g.portal) { g.player.x = g.portal.x; g.player.y = g.portal.y; g.interact(); } for (let i = 0; i < 200; i++) anyG.update(1 / 60); drain(); }
   }
   for (let i = 0; i < 200; i++) { g.player.hp = 9; anyG.update(1 / 60); }
@@ -309,7 +311,21 @@ import { done } from './stub';
   fb.hp = fb.maxHp * 0.6; tick(2);
   check('below 66% -> phase 2 with a pause', fb.phase === 2 && fb.st === 'phase' && fb.invuln === true, { phase: fb.phase, st: fb.st });
   check('phase 2 banner shows its name', g.banner?.text === 'ОГНЕННЫЙ ПРИЛИВ', { banner: g.banner });
-  tick(120);
+  check('phase change starts a cutscene with 4 dialogue lines', g.cut !== null && g.cut.stage === 'intro' && g.cut.lines.length === 4, { cut: g.cut });
+  tick(90);
+  check('talk: world is frozen (hero does not move while cutscene runs)', g.cut?.stage === 'talk' && fb.shownPhase === 1, { stage: g.cut?.stage, shown: fb.shownPhase });
+  const hx0 = g.player.x; g.keys.add('d'); tick(30); g.keys.delete('d');
+  check('talk: player movement is locked', g.player.x === hx0, { hx0, x: g.player.x });
+  check('talk: camera zooms in', (g.cut?.zoom ?? 0) > 1.2, { zoom: g.cut?.zoom });
+  const finishCut = () => { for (let i = 0; i < 500 && g.cut; i++) { tick(10); if (g.cut && g.cut.stage === 'talk') g.cutAdvance(); } };
+  finishCut();
+  check('dialogue shows lines of both boss and hero', fb.shownPhase === 2 && !g.cut, { shown: fb.shownPhase });
+  {
+    const guards = g.enemies.filter((x: any) => !x.dead && x.room === fb.room && x.def.id === 'ogre');
+    const base = g.spawnEnemy('ogre', 0, 0, fb.room); const baseHp = base.maxHp / 2; base.dead = true;
+    check('phase 2 summons 2 tanky ogres near the boss', guards.length === 2 && guards.every((x: any) => x.maxHp >= baseHp * 2 - 1 && Math.hypot(x.x - fb.x, x.y - fb.y) < 120), { n: guards.length });
+  }
+  tick(5);
   check('pause ends, boss attacks again', fb.st !== 'phase' && fb.invuln === false, { st: fb.st });
   fb.hp = fb.maxHp * 0.2; tick(2);
   check('below 33% -> phase 3', fb.phase === 3 && fb.st === 'phase');

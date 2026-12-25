@@ -348,6 +348,7 @@ const FINAL_SEQ: Record<number, string[]> = {
   3: ['meteor', 'fissure', 'wall', 'fissure'],
 };
 const FINAL_TIME: Record<string, number> = { wall: 1.6, fissure: 2.4, meteor: 3.0 };
+// длительность кат-сцены смены фазы, с
 
 // удар отложенной метки: метеор — взрыв и огненное кольцо, столб — узкий огненный всплеск
 function finalImpact(g: Game, e: Enemy, m: { x: number; y: number; kind: string }) {
@@ -376,6 +377,26 @@ function ashWall(g: Game, e: Enemy, gap: number) {
   sfx('shoot2', 0.5);
 }
 
+// охрана финального босса: при смене фазы рядом появляются огры с удвоенным здоровьем (не больше 4 живых)
+function finalGuards(g: Game, e: Enemy, n: number) {
+  const room = g.level.rooms[e.room];
+  if (!room) return;
+  const alive = g.enemies.filter((x) => !x.dead && x.room === e.room && x.def.id === 'ogre').length;
+  const k = Math.min(n, Math.max(0, 4 - alive));
+  for (let i = 0; i < k; i++) {
+    let pos: { x: number; y: number } | null = null;
+    for (let t = 0; t < 14 && !pos; t++) {
+      const a = (i / Math.max(1, k)) * TAU + t * 0.7 + Math.random() * 0.3;
+      const x = e.x + Math.cos(a) * 64; const y = e.y + Math.sin(a) * 64;
+      if (!g.boxBlocked(x, y, 8) && g.roomAt(x, y) === room) pos = { x, y };
+    }
+    if (!pos) pos = g.freeSpot(room, 0, 3);
+    const o = g.spawnEnemy('ogre', pos.x, pos.y, e.room);
+    o.spawn = 0.8; o.hp *= 2; o.maxHp *= 2;
+    g.pfx(pos.x, pos.y, 10, '#ff7a2a', 70, 0.4, 2, 0, true);
+  }
+}
+
 function bossFinal(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
   const frac = e.hp / e.maxHp;
   const phase = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
@@ -391,16 +412,20 @@ function bossFinal(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
 
   // переход между фазами: короткая неуязвимость и рёв
   if (phase !== e.phase && e.st !== 'phase') {
-    e.phase = phase; e.st = 'phase'; e.stT = 1.4; e.mx = 0; e.my = 0;
+    e.phase = phase; e.st = 'phase'; e.mx = 0; e.my = 0;
+    if (e.shownPhase === undefined) e.shownPhase = phase - 1;
     g.banner = { text: FINAL_PHASE_NAMES[phase - 1].toUpperCase(), sub: `Фаза ${phase} из 3`, t: 2.6 };
-    g.shake(8); sfx('boss'); g.pfx(e.x, e.y, 30, '#ff7a2a', 120, 0.6, 2, 0, true);
+    finalGuards(g, e, phase === 3 ? 3 : 2);
+    g.startPhaseCut(e, phase); // кат-сцена с диалогом; ИИ босса ждёт её окончания
   }
 
   switch (e.st) {
-    case 'phase':
-      e.invuln = true; e.warn = 0.3; e.mx = 0; e.my = 0; e.alpha = 1;
-      if (e.stT <= 0) { e.invuln = false; e.warn = 0; e.st = 'idle'; e.stT = 0.6; e.n = 0; }
+    case 'phase': {
+      // кат-сцену ведёт движок (updateCut); здесь только страховка, если она уже закончилась
+      e.invuln = true; e.warn = 0; e.mx = 0; e.my = 0; e.alpha = 1;
+      if (!g.cut) { e.invuln = false; e.st = 'idle'; e.stT = 0.6; e.n = 0; }
       break;
+    }
 
     case 'idle':
       e.invuln = false; e.alpha = 1; e.warn = 0;

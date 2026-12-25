@@ -1,4 +1,9 @@
 import { generateLevel, type Level, type Room } from './level';
+import { PHASE_TALK } from './dialog';
+
+// длительность вступления и концовки кат-сцены смены фазы, с
+const CUT_INTRO = 0.6;
+const CUT_OUTRO = 0.9;
 import { renderMap, initSprites, paintDecal, THEMES, T } from './sprites';
 import { ENEMIES, SPAWNABLE } from './enemies';
 import { WEAPON_BY_ID, mkWeapon, rollWeapon, type WeaponDef, type WeaponInst } from './weapons';
@@ -9,7 +14,7 @@ import { drawGame } from './render';
 import { sfx, initAudio, setMusic, musicTick } from './audio';
 import { getSettings } from './settings';
 import { COMPANION_BY_ID } from './companions';
-import type { Bullet, Chest, Enemy, Fx, FloatText, HeroDef, Particle, Pickup, Player, Prop, Turret, WeaponDrop } from './types';
+import type { Bullet, Chest, CutScene, Enemy, Fx, FloatText, HeroDef, Particle, Pickup, Player, Prop, Turret, WeaponDrop } from './types';
 
 export interface Stats { kills: number; coins: number; time: number; sparks: number; floor: number; hero: string; best: number; streak: number; killsBy: Record<string, number> }
 export interface Callbacks {
@@ -59,6 +64,7 @@ export class Game {
   fade = 1; fadeDir = -1; pendingFloor = false;
   prompt: { text: string; x: number; y: number; color: string } | null = null;
   banner: { text: string; sub: string; t: number } | null = null;
+  cut: CutScene | null = null; // кат-сцена смены фазы финального босса: мир замирает, камера наезжает, идёт диалог
   nextId = 1; deadT = 0; running = false; raf = 0; last = 0; acc = 0;
   curRoom: Room | null = null;
   swingDir = 1;
@@ -175,6 +181,7 @@ export class Game {
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
       if (k === 'escape' || k === 'p') this.togglePause();
       if (this.state !== 'playing') return;
+      if (this.cut) { if (['e', 'enter', 'f', ' '].includes(k)) this.cutAdvance(); return; }
       if (k === 'q' || k === 'tab' || k === 'x') this.swap();
       if (k === 'e' || k === 'f') this.interact();
       if (k === ' ' || k === 'shift') this.useSkill();
@@ -185,12 +192,12 @@ export class Game {
     this.on(this.ui, 'mousedown', (e: MouseEvent) => {
       initAudio();
       this.mouse.x = e.clientX; this.mouse.y = e.clientY;
-      if (e.button === 0) this.mouse.down = true;
-      if (e.button === 2 && this.state === 'playing') this.swap();
+      if (e.button === 0) { this.mouse.down = true; if (this.cut) this.cutAdvance(); }
+      if (e.button === 2 && this.state === 'playing' && !this.cut) this.swap();
     });
     this.on(window, 'mouseup', (e: MouseEvent) => { if (e.button === 0) this.mouse.down = false; });
     this.on(this.ui, 'contextmenu', (e: Event) => e.preventDefault());
-    this.on(this.ui, 'wheel', (e: WheelEvent) => { if (this.state === 'playing' && Math.abs(e.deltaY) > 0) this.swap(); }, { passive: true });
+    this.on(this.ui, 'wheel', (e: WheelEvent) => { if (this.state === 'playing' && !this.cut && Math.abs(e.deltaY) > 0) this.swap(); }, { passive: true });
     this.on(window, 'resize', () => this.resize());
     // touch
     const handleTouch = (e: TouchEvent, type: 'start' | 'move' | 'end') => {
@@ -200,6 +207,7 @@ export class Game {
       const tt = this.touch;
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
+        if (type === 'start' && this.cut) { this.cutAdvance(); continue; }
         if (type === 'start') {
           const btn = this.touchButtons(w, h);
           let used = false;
@@ -485,6 +493,7 @@ export class Game {
       return;
     }
     if (this.state !== 'playing') { setMusic('off'); return; }
+    if (this.cut) { this.updateCut(dt); return; }
     if (this.hitstop > 0) { this.hitstop -= dt; return; }
     this.time += dt;
     this.stats.time += dt;
@@ -1682,6 +1691,69 @@ export class Game {
     for (const dr of this.drops) dr.t += dt;
     for (const c of this.chests) c.t += dt;
     if (this.portal) this.portal.t += dt;
+  }
+
+  // ---- кат-сцена смены фазы финального босса ----
+  startPhaseCut(boss: Enemy, phase: number) {
+    this.cut = { stage: 'intro', t: CUT_INTRO, clock: 0, zoom: 1, bars: 0, lines: PHASE_TALK[phase] ?? [], li: 0, chars: 0, boss, phase, switched: false };
+    this.keys.clear(); this.mouse.down = false;
+    boss.invuln = true; boss.st = 'phase'; boss.mx = 0; boss.my = 0; boss.flash = 0.35;
+    this.shake(14); sfx('boss');
+    this.pfx(boss.x, boss.y, 30, '#ff7a2a', 120, 0.6, 2, 0, true);
+    this.fxs.push({ type: 'ring', x: boss.x, y: boss.y, r0: 8, r1: 120, t: 0, max: 0.7, color: '#ff7a2a' });
+  }
+
+  // дальше по диалогу: сначала дописать реплику, потом перейти к следующей
+  cutAdvance() {
+    const c = this.cut;
+    if (!c || c.stage !== 'talk' || !c.lines.length) return;
+    const line = c.lines[c.li];
+    if (c.chars < line.text.length) { c.chars = line.text.length; return; }
+    c.li++; c.chars = 0;
+    if (c.li >= c.lines.length) this.enterCutOutro();
+  }
+
+  private enterCutOutro() {
+    const c = this.cut!;
+    c.stage = 'outro'; c.t = CUT_OUTRO;
+    if (c.switched) return;
+    c.switched = true;
+    const b = c.boss;
+    b.shownPhase = c.phase; b.flash = 0.25;
+    this.shake(10); sfx('boss', 0.8);
+    this.fxs.push({ type: 'ring', x: b.x, y: b.y, r0: 6, r1: 90, t: 0, max: 0.45, color: '#fff4c0' });
+    this.pfx(b.x, b.y, 24, '#ffb040', 110, 0.5, 2, 0, true);
+  }
+
+  private updateCut(dt: number) {
+    const c = this.cut!; const b = c.boss; const p = this.player;
+    setMusic('boss');
+    this.mouse.down = false;
+    c.clock += dt; c.t -= dt;
+    if (c.stage === 'intro' && c.t <= 0) { c.stage = 'talk'; c.t = 0; }
+    if (c.stage === 'talk' && !c.lines.length) this.enterCutOutro();
+    if (c.stage === 'talk') c.chars = Math.min(c.lines[c.li].text.length, c.chars + dt * 38);
+    if (c.stage === 'outro' && c.t <= 0) { this.endCut(); return; }
+    // камера и полосы: наезд на середину между героем и боссом, в конце — назад к герою
+    const on = c.stage !== 'outro';
+    const kz = 1 - Math.pow(0.02, dt);
+    c.zoom += ((on ? 1.3 : 1) - c.zoom) * kz;
+    c.bars += ((on ? 1 : 0) - c.bars) * kz;
+    const tx = on ? (p.x + b.x) / 2 : p.x; const ty = on ? (p.y + b.y) / 2 : p.y;
+    const kc = 1 - Math.pow(0.02, dt);
+    this.cam.x += (tx - this.cam.x) * kc; this.cam.y += (ty - this.cam.y) * kc;
+    // босс приподнимается и парит
+    b.z = 6 + 12 * Math.min(1, c.clock / 0.6) * (0.85 + 0.15 * Math.sin(c.clock * 2));
+    b.flash = Math.max(0, b.flash - dt);
+    if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
+    if (this.shakePow > 0.05) this.shakePow *= Math.exp(-9 * dt); else this.shakePow = 0;
+    this.updateFx(dt);
+  }
+
+  private endCut() {
+    const b = this.cut!.boss;
+    this.cut = null;
+    b.invuln = false; b.st = 'idle'; b.stT = 0.6; b.n = 0; b.z = 6;
   }
 
   updateFx(dt: number) {

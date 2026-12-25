@@ -20,6 +20,14 @@ export interface EnemyDef {
   held?: string; fly?: boolean; scale?: number; boss?: boolean; immovable?: boolean;
 }
 
+// кат-сцена смены фазы финального босса (см. engine.startPhaseCut)
+export interface CutScene {
+  stage: 'intro' | 'talk' | 'outro'; t: number; clock: number;
+  zoom: number; bars: number; // текущий наезд камеры и высота чёрных полос (0..1)
+  lines: { who: 'boss' | 'hero'; text: string }[]; li: number; chars: number;
+  boss: Enemy; phase: number; switched: boolean;
+}
+
 export interface Enemy {
   id: number; def: EnemyDef; x: number; y: number; vx: number; vy: number; mx: number; my: number;
   hp: number; maxHp: number; r: number; t: number; st: string; stT: number; cd: number; cd2: number;
@@ -28,7 +36,8 @@ export interface Enemy {
   contactCd: number; n: number; tx: number; ty: number; invuln: boolean; squash: number; seed: number;
   stuckT: number; steerT: number; steerA: number; jam: number;
   phase: number; // фаза финального босса (1–3)
-  pend: { x: number; y: number; t: number; max?: number; kind: string }[]; // отложенные удары финального босса (метеоры, столбы)
+  pend: { x: number; y: number; t: number; max?: number; kind: string }[];
+  shownPhase?: number; // фаза, облик которой сейчас виден (меняется в середине кат-сцены) // отложенные удары финального босса (метеоры, столбы)
   // анимация ходьбы и смерти
   walkPhase: number; walkBlend: number; bobY: number; dying: number; bornT: number;
 }
