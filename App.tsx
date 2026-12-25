@@ -8,7 +8,7 @@ import {
   loadMeta, saveMeta, bankRun as bankMeta, countRun, runHero, runCompanion, runCosmetics, heroDef, type Meta,
 } from './game/meta';
 import { LobbyScreen } from './Lobby';
-import { Sprite, Overlay } from './ui';
+import { Sprite, Overlay, Snow } from './ui';
 
 // экраны: заставка-меню (с арсеналом, справкой, настройками), лобби-комната и поход
 type View = 'title' | 'arsenal' | 'help' | 'settings';
@@ -235,6 +235,7 @@ export default function App() {
   return (
     <div className="relative h-full w-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#2a1f4a_0%,#0b0b18_65%)]">
       <Embers />
+      <Snow />
       <div className="relative mx-auto flex min-h-full max-w-5xl flex-col items-center px-4 py-8">
 
         {/* ---------- заставка ---------- */}

@@ -36,3 +36,26 @@ export function Stat({ label, v, max, color }: { label: string; v: number; max: 
     </div>
   );
 }
+
+// Снег для меню и лобби: CSS-анимация, снежинки не перехватывают клики.
+// Позиции и скорости детерминированные (по номеру), поэтому при перерисовке ничего не прыгает.
+const SNOW_FLAKES = Array.from({ length: 42 }, (_, i) => {
+  const a = ((i * 9301 + 49297) % 233280) / 233280;
+  return { left: Math.round(a * 1000) / 10, size: a > 0.7 ? 4 : 3, dur: 9 + a * 12, delay: -(a * 20), drift: (a - 0.5) * 60 };
+});
+
+export function Snow() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 z-[2] overflow-hidden">
+      <style>{`@keyframes snow-fall { from { transform: translate(0, -10vh); } to { transform: translate(var(--drift), 110vh); } }`}</style>
+      {SNOW_FLAKES.map((f, i) => (
+        <span key={i} className="absolute top-0 rounded-full bg-[#f0f6ff]"
+          style={{
+            left: `${f.left}%`, width: f.size, height: f.size, opacity: 0.6,
+            ['--drift' as string]: `${f.drift}px`,
+            animation: `snow-fall ${f.dur}s linear ${f.delay}s infinite`,
+          }} />
+      ))}
+    </div>
+  );
+}

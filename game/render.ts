@@ -4,6 +4,7 @@ import { SPR, T, THEMES, tinted, type Spr } from './sprites';
 import { WEAPON_BY_ID, RARITY_COLORS } from './weapons';
 import type { Bullet, Enemy } from './types';
 import { muted } from './audio';
+import { drawSnow } from './snow';
 import { getSettings } from './settings';
 
 const fpsAcc = { t: 0, n: 0, v: 0 };
@@ -318,6 +319,8 @@ export function drawGame(g: Game) {
   }
   if (g.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, g.fade)})`; ctx.fillRect(0, 0, W, H); }
 
+  // снег поверх мира: новогоднее настроение во всех комнатах
+  drawSnow(ctx, g.time, W, H, 34);
   drawUI(g, camX, camY);
 }
 
