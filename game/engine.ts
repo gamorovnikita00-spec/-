@@ -288,7 +288,17 @@ export class Game {
   boxBlocked(x: number, y: number, hw: number) {
     return this.blockedAt(x - hw, y - hw) || this.blockedAt(x + hw, y - hw) || this.blockedAt(x - hw, y + hw) || this.blockedAt(x + hw, y + hw);
   }
+  // длинный шаг (рывок, отталкивание, низкий FPS) дробим: иначе за один кадр враг перескакивает тонкую стену
   moveBox(o: { x: number; y: number }, dx: number, dy: number, hw: number) {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6));
+    let hx = false; let hy = false;
+    for (let i = 0; i < n; i++) {
+      const r = this.moveBoxStep(o, dx / n, dy / n, hw);
+      hx = hx || r.hx; hy = hy || r.hy;
+    }
+    return { hx, hy };
+  }
+  moveBoxStep(o: { x: number; y: number }, dx: number, dy: number, hw: number) {
     let hx = false; let hy = false;
     if (dx) {
       const ox = o.x; const nx = o.x + dx;
@@ -1224,6 +1234,18 @@ export class Game {
   // ------------------------------------------------------------ rooms & waves
   updateRooms(dt: number) {
     const p = this.player;
+    // страховка: враг, оказавшийся в стене, пустоте или за картой, возвращается в свободное место своей комнаты
+    // (иначе он живёт в комнате, недостижим и комната никогда не очистится)
+    const lv = this.level;
+    for (const e of this.enemies) {
+      if (e.dead || e.spawn > 0 || e.def.immovable) continue;
+      const tx = Math.floor(e.x / T); const ty = Math.floor(e.y / T);
+      const solid = tx < 0 || ty < 0 || tx >= lv.mw || ty >= lv.mh || lv.tiles[ty * lv.mw + tx] === 0 || lv.tiles[ty * lv.mw + tx] === 2;
+      const room = lv.rooms[e.room];
+      if (!solid || !room) continue;
+      const spot = this.freeSpot(room, 0, 3);
+      e.x = spot.x; e.y = spot.y; e.vx = 0; e.vy = 0; e.stuckT = 0;
+    }
     const inside = this.roomAt(p.x, p.y, 10);
     if (inside && !inside.visited) inside.visited = true;
     this.curRoom = this.nearRoom(p.x, p.y);
