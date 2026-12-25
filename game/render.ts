@@ -517,7 +517,8 @@ function drawHeldWeapons(ctx: CanvasRenderingContext2D, g: Game) {
 function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
   const def = e.def;
   // финальный босс меняет облик с фазой: 1 — базовый, 2 и 3 — свои спрайты
-  const s = SPR[def.id === 'finalBoss' && e.phase > 1 ? 'e_finalBoss' + e.phase : def.sprite];
+  const ph = e.shownPhase ?? e.phase;
+  const s = SPR[def.id === 'finalBoss' && ph > 1 ? 'e_finalBoss' + ph : def.sprite];
   const bottom = e.y + e.r + 2;
   if (e.spawn > 0) {
     const k = 1 - e.spawn / 1.0;
@@ -891,6 +892,15 @@ function drawUI(g: Game, camX: number, camY: number) {
     }
   }
 
+  // кат-сцена смены фазы: чёрные полосы сверху и снизу, въезжают и уезжают
+  if (g.cut) {
+    const k = Math.min(1, (g.cut.total - g.cut.t) / 0.25, g.cut.t / 0.25);
+    const bar = Math.round(h * 0.13 * Math.max(0, k));
+    c.globalAlpha = 1;
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, w, bar);
+    c.fillRect(0, h - bar, w, bar);
+  }
   // banner
   if (g.banner) {
     const a = Math.min(1, g.banner.t * 1.5, (3 - g.banner.t) * 3 + 0.2);

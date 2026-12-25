@@ -309,6 +309,9 @@ import { done } from './stub';
   fb.hp = fb.maxHp * 0.6; tick(2);
   check('below 66% -> phase 2 with a pause', fb.phase === 2 && fb.st === 'phase' && fb.invuln === true, { phase: fb.phase, st: fb.st });
   check('phase 2 banner shows its name', g.banner?.text === 'ОГНЕННЫЙ ПРИЛИВ', { banner: g.banner });
+  check('phase change starts a cutscene', g.cut !== null && g.cut.total > 1, { cut: g.cut });
+  tick(75); // середина кат-сцены (1.8 s, замедление на ударе съедает часть времени)
+  check('look switches to phase 2 in the middle of the cutscene', fb.shownPhase === 2, { shownPhase: fb.shownPhase });
   {
     const guards = g.enemies.filter((x: any) => !x.dead && x.room === fb.room && x.def.id === 'ogre');
     const base = g.spawnEnemy('ogre', 0, 0, fb.room); const baseHp = base.maxHp / 2; base.dead = true;

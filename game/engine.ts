@@ -59,6 +59,7 @@ export class Game {
   fade = 1; fadeDir = -1; pendingFloor = false;
   prompt: { text: string; x: number; y: number; color: string } | null = null;
   banner: { text: string; sub: string; t: number } | null = null;
+  cut: { t: number; total: number } | null = null; // кат-сцена смены фазы финального босса
   nextId = 1; deadT = 0; running = false; raf = 0; last = 0; acc = 0;
   curRoom: Room | null = null;
   swingDir = 1;
@@ -510,6 +511,7 @@ export class Game {
     }
     this.spawnAmbient(dt);
     if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
+    if (this.cut) { this.cut.t -= dt; if (this.cut.t <= 0) this.cut = null; }
     this.updatePlayer(dt);
     this.updateRooms(dt);
     this.updateEnemies(dt);
