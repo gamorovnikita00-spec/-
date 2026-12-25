@@ -10,6 +10,7 @@ import { WEAPON_BY_ID, mkWeapon, rollWeapon, type WeaponDef, type WeaponInst } f
 import { HEROES, PERKS, WEAPON_BUFFS, type Perk } from './heroes';
 import { COSMETIC_BY_ID } from './cosmetics';
 import { runAI, FINAL_PHASE_NAMES } from './ai';
+import { adminCheats, type Cheats } from './admin';
 import { drawGame } from './render';
 import { sfx, initAudio, setMusic, musicTick } from './audio';
 import { getSettings } from './settings';
@@ -65,6 +66,7 @@ export class Game {
   fade = 1; fadeDir = -1; pendingFloor = false;
   prompt: { text: string; x: number; y: number; color: string } | null = null;
   banner: { text: string; sub: string; t: number } | null = null;
+  cheats: Cheats = adminCheats(); // читы личной админки, читаются в начале забега
   cut: CutScene | null = null; // кат-сцена смены фазы финального босса: мир замирает, камера наезжает, идёт диалог
   nextId = 1; deadT = 0; running = false; raf = 0; last = 0; acc = 0;
   curRoom: Room | null = null;
@@ -683,6 +685,10 @@ export class Game {
     p.flash = Math.max(0, p.flash - dt);
     p.kick = Math.max(0, p.kick - dt * 30);
     p.skillCd = Math.max(0, p.skillCd - dt);
+    // читы личной админки (см. admin.ts)
+    if (this.cheats.god) { p.hp = p.maxHp; p.invuln = Math.max(p.invuln, 0.2); }
+    if (this.cheats.energy) p.energy = p.maxEnergy;
+    if (this.cheats.noCooldown) p.skillCd = 0;
     p.dual = Math.max(0, p.dual - dt);
     p.buff = Math.max(0, p.buff - dt);
     if (p.rageT > 0) { p.rageT -= dt; if (p.rageT <= 0) { p.rageT = 0; p.mods.dmg /= 1.6; } }
