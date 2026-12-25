@@ -540,7 +540,77 @@ const meteor: SpriteSrc = {
   outline: null,
 };
 
-export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich, goblinBrute, boneArcher, bloodBat, frostMage, boarTusker, ogreGuard, boneKing, ogreTyrant, finalBoss };
+// Владыка Пепла, фаза 2 (Огненный прилив): рога, лавовый плащ
+const finalBoss2: SpriteSrc = {
+  w: 24,
+  frames: [
+    [
+    '...kHhk...........khHk..', '....kHHk.........kHHk...',
+    '.....kHkkkkkkkk..kHk....', '.....khHdddddddkkHhk....',
+    '......kHdddddddkkHk.....', '.......kHddddddkHk......',
+    '.....kkdddddddddkk......', '....kDDdddddddddDDk.....',
+    '....kDDdddedddeeDDk.....', '....kDDdddddddddDDk.....',
+    '...kDDDvVDDDDDDDDVvk....', '...kDDDVDDDvDDDDVDDk.k..',
+    '..kfvDVDDDDDDDDvDDDkkfk.', '.kFDDVDDvDDDDDVDDDDvkkFk',
+    '..kfVDDDDDDDvVDDDDDDkfk.', '.kFVDvDDDDDDVDDDvDDDkkFk',
+    '.kVfDDDDDvDVDDDDDDDDvfk.', '.kFDDDDDDDVDDvDDDDDVDkFk',
+    '.kDfDDvDDVDDDDDDDvVDDfk.', 'kDDDDDDDVDvDDDDDDVDDDvk.',
+    '.kkkkkkkkkkkkkkkkkkkkk..', '........................',
+    ],
+    [
+    '..khhk.............khhk.', '...kHHk...........kHHk..',
+    '....khHkkkkkkkk..kHhk...', '.....kHkdddddddk.kHk....',
+    '.....khHdddddddkkHhk....', '......kHdddddddkkHk.....',
+    '.....kkdHdddddddHk......', '....kDDdddddddddDDk.....',
+    '....kDDdddedddeeDDk.....', '....kDDdddddddddDVk.....',
+    '...kDDvVDDDDDDDDVvDk....', '..kkDDVDDDvDDDDVDDDk..k.',
+    '.kFkDVDDDDDDDDvDDDDk.kFk', '..kfVDDvDDDDDVDDDDvDkfk.',
+    '.kFVDDDDDDDvVDDDDDDDkkFk', '..kfvDDDDDDVDDDvDDDDkfk.',
+    '.kFDDDDDvDVDDDDDDDDvDkFk', '.kDfDDDDDVDDvDDDDDVDDfk.',
+    '.kFDDvDDVDDDDDDDvVDDDkFk', 'kDDDDDDVDvDDDDDDVDDDvDk.',
+    '.kkkkkkkkkkkkkkkkkkkkk..', '........................',
+    ],
+  ],
+  pal: { k: '#140806', d: '#3a1a10', D: '#6a2e18', v: '#ff7a2a', V: '#ffb040', e: '#ffe14a', h: '#d8c7a0', H: '#8a7a5a', f: '#ff5a1a', F: '#ffd05a' },
+  outline: null,
+};
+
+// Владыка Пепла, фаза 3 (Последнее пламя): объятый пламенем, раскалённое ядро
+const finalBoss3: SpriteSrc = {
+  w: 24,
+  frames: [
+    [
+    '......kk.kFFkfk.........', '.....kffkkFFfFkk........',
+    '....kfFFffFFFFkfk..k....', '...kkFFFFFFFFFdFfkkfk...',
+    '..kffFFFFFFFFFdFFffFk...', '...kkkkdddddddddkkkk....',
+    '.....kdddddddddddk......', '.....kdddddddddddk......',
+    '.....kddddVVVddddk......', '....kddddVVVVVddddk.....',
+    '....kdddVeVwVeVdddk.....', '....kdddVVwwwVVdddk.....',
+    '....kdddVVwwwVVdddk.....', '....kdddVVwwwVVdddk.....',
+    '....kdddVVwwwVVdddk.....', '....kdddVVVwVVVdddk.....',
+    '.....kdddVVVVVdddk......', '.....kddddVVVddddk......',
+    '.....kdddddddddddk......', '......kdddddddddk.......',
+    '......kdddddddddk.......', '.......kkkkkkkkk........',
+    ],
+    [
+    '....kkffffFfFfffk.......', '...kfkFFFFFFFFFFkk.k....',
+    '...kFkFFFFFFFFFFffkfk...', '..kfFfFFFFFFFFFFFFfFk...',
+    '..kFFFFFFFFFFFFFFFFFk...', '...kkkkdddddddddkkkk....',
+    '.....kdddddddddddk......', '.....kdddddddddddk......',
+    '.....kddddVVVddddk......', '....kddddVVVVVddddk.....',
+    '....kdddVeVwVeVdddk.....', '....kdddVVwwwVVdddk.....',
+    '....kdddVVwwwVVdddk.....', '....kdddVVwwwVVdddk.....',
+    '....kdddVVwwwVVdddk.....', '....kdddVVVwVVVdddk.....',
+    '.....kdddVVVVVdddk......', '.....kddddVVVddddk......',
+    '.....kdddddddddddk......', '......kdddddddddk.......',
+    '......kdddddddddk.......', '.......kkkkkkkkk........',
+    ],
+  ],
+  pal: { k: '#0a0606', d: '#1e1420', V: '#ff8a3a', w: '#fff4c0', e: '#7fe8ff', f: '#ff5a1a', F: '#ffd05a' },
+  outline: null,
+};
+
+export const ENEMY_SPRITES: Record<string, SpriteSrc> = { goblin, archer, skeleton, mage, slime, bat, boar, bomber, turret, ogre, slimeKing, lich, goblinBrute, boneArcher, bloodBat, frostMage, boarTusker, ogreGuard, boneKing, ogreTyrant, finalBoss, finalBoss2, finalBoss3 };
 export const PROP_SPRITES: Record<string, SpriteSrc> = {
   crate, barrel, pillar, heart, meteor,
   chest0: chest('#a8743a', '#7a5028', '#ffd23f'),

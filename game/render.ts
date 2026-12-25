@@ -516,7 +516,8 @@ function drawHeldWeapons(ctx: CanvasRenderingContext2D, g: Game) {
 
 function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: Game) {
   const def = e.def;
-  const s = SPR[def.sprite];
+  // финальный босс меняет облик с фазой: 1 — базовый, 2 и 3 — свои спрайты
+  const s = SPR[def.id === 'finalBoss' && e.phase > 1 ? 'e_finalBoss' + e.phase : def.sprite];
   const bottom = e.y + e.r + 2;
   if (e.spawn > 0) {
     const k = 1 - e.spawn / 1.0;
