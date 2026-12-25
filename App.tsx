@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Game, type Stats } from './game/engine';
+import { Game, WIN_FLOOR, type Stats } from './game/engine';
 import { HEROES, type Perk } from './game/heroes';
 import { WEAPONS, RARITY_COLORS, RARITY_NAMES } from './game/weapons';
 import { initAudio, setMuted, setSfxVolume, setMusicVolume, sfx } from './game/audio';
@@ -31,6 +31,12 @@ export default function App() {
   const [view, setView] = useState<View>('title');
   const [meta, setMeta] = useState<Meta>(() => loadMeta());
   const [runId, setRunId] = useState(0);
+  // этаж старта: можно выбрать любой уже пройденный (не выше лучшего достигнутого)
+  const [pickedFloor, setPickedFloor] = useState(1);
+  const maxStartFloor = Math.min(WIN_FLOOR, Math.max(1, meta.totals.bestFloor));
+  const startFloor = Math.min(pickedFloor, maxStartFloor);
+  const startFloorRef = useRef(startFloor);
+  startFloorRef.current = startFloor;
   const [paused, setPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false); // настройки поверх паузы
   const [perks, setPerks] = useState<Perk[] | null>(null);
@@ -83,7 +89,7 @@ export default function App() {
         onWin: (s) => { bank(s, true); setWin(s); },
         onPerks: (p) => setPerks(p),
         onPause: (p) => setPaused(p),
-      }, { companion: runCompanion(metaRef.current), cosmetics: runCosmetics(metaRef.current) });
+      }, { companion: runCompanion(metaRef.current), cosmetics: runCosmetics(metaRef.current), startFloor: startFloorRef.current });
       gameRef.current = g;
       g.start();
     };
@@ -220,7 +226,7 @@ export default function App() {
 
   // ------------------------------------------------------------------ лобби: комната, по которой ходит герой
   if (screen === 'lobby') {
-    return <LobbyScreen meta={meta} setMeta={setMeta} onStart={start} onMenu={toTitle} />;
+    return <LobbyScreen meta={meta} setMeta={setMeta} onStart={start} onMenu={toTitle} startFloor={startFloor} maxFloor={maxStartFloor} setStartFloor={setPickedFloor} />;
   }
 
   // ------------------------------------------------------------------ заставка

@@ -82,7 +82,7 @@ export class Game {
   fireRings: { x: number; y: number; t: number; cd: number }[] = []; // огненные кольца финального босса: жгут, если наступить
   tracerId: string | null = null;
 
-  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null; cosmetics?: { trail?: string | null; tracer?: string | null } } = {}) {
+  constructor(cv: HTMLCanvasElement, ui: HTMLCanvasElement, hero: HeroDef, cb: Callbacks, opts: { companion?: string | null; cosmetics?: { trail?: string | null; tracer?: string | null }; startFloor?: number } = {}) {
     this.cv = cv; this.ui = ui; this.cb = cb;
     this.ctx = cv.getContext('2d')!;
     this.uctx = ui.getContext('2d')!;
@@ -98,7 +98,8 @@ export class Game {
     this.tracerId = tc && tc.kind === 'tracer' ? tc.id : null;
     this.touch.on = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     this.resize();
-    this.loadFloor(1);
+    // старт с выбранного в лобби этажа (не выше уже пройденных)
+    this.loadFloor(Math.max(1, Math.min(WIN_FLOOR, Math.floor(opts.startFloor ?? 1))));
     this.attach();
   }
 

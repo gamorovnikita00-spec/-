@@ -371,4 +371,13 @@ import { done } from './stub';
   }
 }
 
+// ---- старт с выбранного этажа (лобби), с ограничением 1..6
+{
+  const mk = (sf?: number) => new Game(cvStub(), cvStub(), HEROES[0], { onDead: noop, onWin: noop, onPerks: noop, onPause: noop }, { startFloor: sf });
+  check('default start is floor 1', mk().floor === 1, { floor: mk().floor });
+  check('start floor 4 loads floor 4', mk(4).floor === 4, { floor: mk(4).floor });
+  check('start floor above 6 clamps to 6', mk(99).floor === 6, { floor: mk(99).floor });
+  check('start floor below 1 clamps to 1', mk(0).floor === 1, { floor: mk(0).floor });
+}
+
 done('engine');
