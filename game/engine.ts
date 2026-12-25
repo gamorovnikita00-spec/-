@@ -631,7 +631,7 @@ export class Game {
     const b = p.walkBlend;
     const phase = p.walkPhase * Math.PI; // один шаг = половина цикла
     // покачивание корпуса: два подъёма на полный цикл, гаснет вместе с походкой
-    let bob = -Math.abs(Math.sin(phase)) * b;
+    let bob = -Math.abs(Math.sin(phase)) * b * 1.6; // сильнее подпрыгивает на шаге
     // дыхание в покое: медленный вдох раз в ~2.4 с
     if (b < 0.08) bob += Math.max(0, Math.sin(p.idleT * 2.6)) * (p.idleT > 0.6 ? 1 : 0) * (1 - b * 12 > 0 ? 1 - b * 12 : 0);
     p.bobY = bob;
@@ -642,7 +642,9 @@ export class Game {
     if (p.squashT > 0) { const t = p.squashT / 0.22; sx += 0.18 * t; sy -= 0.22 * t; }
     if (p.hurtT > 0) { const t = p.hurtT / 0.18; sx += 0.22 * t; sy -= 0.16 * t; }
     // лёгкое приседание на каждом шаге
-    sy -= 0.05 * b * Math.abs(Math.sin(phase));
+    sy -= 0.08 * b * Math.abs(Math.sin(phase));
+    // покачивание из стороны в сторону: корпус чуть раздаётся на каждом шаге
+    sx += 0.035 * b * Math.cos(phase);
     p.scaleX = sx; p.scaleY = sy;
 
     // beat походки 0..3 (0 — покой, 1 — шаг левой, 3 — пронос, 2 — шаг правой);

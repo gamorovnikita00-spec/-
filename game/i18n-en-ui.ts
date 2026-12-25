@@ -235,4 +235,7 @@ export const EN_UI: Record<string, string> = {
   "меньше минуты": "under a minute",
   "{n} мин": "{n} min",
   "ПИКСЕЛЬНЫЙ РЫЦАРЬ": "PIXEL KNIGHT",
+  "Одно бесплатное вращение в час. Призы — монеты и искры.": "One free spin per hour. Prizes are coins and sparks.",
+  "Открыть": "Open",
+  "повтор: +{n}": "duplicate: +{n}",
 };
