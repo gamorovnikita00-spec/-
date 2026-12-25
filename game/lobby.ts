@@ -3,6 +3,7 @@
 // искорки и мерцание огней. Торговка за прилавком, старейшина у доски, сундук и портал.
 import { initSprites, SPR, THEMES } from './sprites';
 import { getSettings } from './settings';
+import { t } from './i18n';
 
 // Комната больше экрана: камера следит за героем, как в подземелье
 export const WORLD_W = 512;
@@ -751,8 +752,8 @@ export class LobbyScene {
 
   private frame(): LobbyFrame {
     const s = this.near ? LOBBY_SPOTS.find((x) => x.id === this.near)! : null;
-    const prompt = s ? { text: s.prompt, ...this.toScreen(s.x, PROMPT_Y[s.id]) } : null;
-    const labels = LOBBY_LABELS.map((l) => ({ text: l.text, color: l.color, ...this.toScreen(l.x, l.y) }));
+    const prompt = s ? { text: t(s.prompt), ...this.toScreen(s.x, PROMPT_Y[s.id]) } : null;
+    const labels = LOBBY_LABELS.map((l) => ({ text: t(l.text), color: l.color, ...this.toScreen(l.x, l.y) }));
     return { prompt, labels };
   }
 

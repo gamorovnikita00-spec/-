@@ -4,6 +4,7 @@ import { HEROES } from './game/heroes';
 import { WEAPONS, RARITY_COLORS, RARITY_NAMES } from './game/weapons';
 import { LobbyScene, LOBBY_LABELS, type Spot } from './game/lobby';
 import { sfx } from './game/audio';
+import { t } from './game/i18n';
 import { COMPANIONS } from './game/companions';
 import {
   NPCS, QUESTS, WEAPON_PRICES, buyHero, buyWeapon, buyCompanion, buyCosmetic, toggleCosmetic, cosmeticList, claimQuest, questDone, setLoadout, setCompanion,
@@ -108,11 +109,11 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFlo
 
       {/* верхняя панель: кошельки и кнопка выхода */}
       <div className="absolute left-3 right-3 top-3 z-10 flex items-start justify-between gap-2">
-        <button className="px-btn alt text-[9px]" onClick={onMenu}>← Меню</button>
+        <button className="px-btn alt text-[9px]" onClick={onMenu}>{t('← Меню')}</button>
         <div className="flex gap-2">
           {maxFloor > 1 && (
             <div className="px-panel flex items-center gap-2 px-3 py-2 text-[9px] text-slate-200">
-              Старт: этаж
+              {t('Старт: этаж')}
               <button className="px-btn alt text-[9px]" disabled={startFloor <= 1} onClick={() => { setStartFloor(startFloor - 1); sfx('click', 0.5); }}>◀</button>
               <span className="min-w-[1.5em] text-center text-yellow-100">{startFloor}</span>
               <button className="px-btn alt text-[9px]" disabled={startFloor >= maxFloor} onClick={() => { setStartFloor(startFloor + 1); sfx('click', 0.5); }}>▶</button>
@@ -124,8 +125,8 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFlo
       </div>
 
       <div className="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 text-[8px] text-slate-300">
-        <span className="bg-black/50 px-2 py-1">WASD — ходить · E или клик — поговорить · Esc — меню</span>
-        <span className="bg-black/50 px-2 py-1">{hero.name}{comp ? ` · ${comp.name}` : ''}</span>
+        <span className="bg-black/50 px-2 py-1">{t('WASD — ходить · E или клик — поговорить · Esc — меню')}</span>
+        <span className="bg-black/50 px-2 py-1">{t(hero.name)}{comp ? ` · ${t(comp.name)}` : ''}</span>
       </div>
 
       {dialog && (
@@ -133,9 +134,9 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFlo
           <div className="px-panel pop max-h-[92vh] w-[760px] max-w-[96vw] overflow-y-auto p-5" style={{ cursor: 'default' }}>
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="text-[11px] text-yellow-200">
-                {dialog === 'elder' ? NPCS[0].name : dialog === 'merchant' ? NPCS[1].name : dialog === 'chest' ? 'Сундуки с бойцами' : dialog === 'wheel' ? 'Колесо фортуны' : 'Снаряжение'}
+                {dialog === 'elder' ? t(NPCS[0].name) : dialog === 'merchant' ? t(NPCS[1].name) : dialog === 'chest' ? t('Сундуки с бойцами') : dialog === 'wheel' ? t('Колесо фортуны') : t('Снаряжение')}
               </div>
-              <button className="px-btn alt text-[9px]" onClick={() => setDialog(null)}>✕ Закрыть</button>
+              <button className="px-btn alt text-[9px]" onClick={() => setDialog(null)}>{t('✕ Закрыть')}</button>
             </div>
             {note && <div className={`mb-3 text-center text-[9px] ${note.ok ? 'text-green-300' : 'text-red-300'}`}>{note.text}</div>}
             {dialog === 'elder' && <QuestsPanel meta={meta} act={act} />}
@@ -154,11 +155,11 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFlo
 function QuestsPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   return (
     <div>
-      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{NPCS[0].greet}</p>
+      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{t(NPCS[0].greet)}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {QUESTS.filter((q) => q.npc === 'elder').map((q) => <QuestCard key={q.id} q={q} t={meta.totals} claimed={meta.claimed.includes(q.id)} onClaim={() => act(claimQuest(meta, q.id))} />)}
       </div>
-      <p className="mb-3 mt-6 text-center text-[10px] text-orange-300">От Торговки Ивы</p>
+      <p className="mb-3 mt-6 text-center text-[10px] text-orange-300">{t('От Торговки Ивы')}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {QUESTS.filter((q) => q.npc === 'merchant').map((q) => <QuestCard key={q.id} q={q} t={meta.totals} claimed={meta.claimed.includes(q.id)} onClaim={() => act(claimQuest(meta, q.id))} />)}
       </div>
@@ -166,24 +167,24 @@ function QuestsPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   );
 }
 
-function QuestCard({ q, t, claimed, onClaim }: { q: { id: string; title: string; desc: string; goal: number; reward: number; gems?: number; progress: (t: Totals) => number }; t: Totals; claimed: boolean; onClaim: () => void }) {
-  const cur = Math.min(q.goal, q.progress(t));
+function QuestCard({ q, t: totals, claimed, onClaim }: { q: { id: string; title: string; desc: string; goal: number; reward: number; gems?: number; progress: (t: Totals) => number }; t: Totals; claimed: boolean; onClaim: () => void }) {
+  const cur = Math.min(q.goal, q.progress(totals));
   const done = cur >= q.goal;
   return (
     <div className="px-panel flex flex-col gap-2 p-4">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[10px] text-yellow-100">{q.title}</div>
+        <div className="text-[10px] text-yellow-100">{t(q.title)}</div>
         <div className="text-right text-[8px] text-orange-300">+{q.reward} 🪙{q.gems ? ` +${q.gems} 💎` : ''}</div>
       </div>
-      <p className="text-[8px] leading-4 text-slate-300">{q.desc}</p>
+      <p className="text-[8px] leading-4 text-slate-300">{t(q.desc)}</p>
       <div className="h-3 border-2 border-black bg-black/50">
         <div className="h-full bg-yellow-300" style={{ width: `${(cur / q.goal) * 100}%` }} />
       </div>
       <div className="flex items-center justify-between">
         <span className="text-[8px] text-slate-400">{cur} / {q.goal}</span>
         {claimed
-          ? <span className="text-[8px] text-slate-500">получено ✓</span>
-          : <button disabled={!done} onClick={onClaim} className={`border-2 px-2 py-1 text-[8px] ${done ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>{done ? 'Забрать' : 'в процессе'}</button>}
+          ? <span className="text-[8px] text-slate-500">{t('получено ✓')}</span>
+          : <button disabled={!done} onClick={onClaim} className={`border-2 px-2 py-1 text-[8px] ${done ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>{done ? t('Забрать') : t('в процессе')}</button>}
       </div>
     </div>
   );
@@ -194,36 +195,36 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   const [tab, setTab] = useState<'goods' | 'companions' | 'cosmetics'>('goods');
   return (
     <div>
-      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{NPCS[1].greet}</p>
+      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{t(NPCS[1].greet)}</p>
       <div className="mb-5 flex justify-center gap-2">
-        <button onClick={() => setTab('goods')} className={`border-2 px-3 py-2 text-[9px] ${tab === 'goods' ? 'border-yellow-300 bg-[#2a2f55] text-yellow-200' : 'border-slate-600 text-slate-400'}`}>Бойцы и оружие · 🪙</button>
-        <button onClick={() => setTab('companions')} className={`border-2 px-3 py-2 text-[9px] ${tab === 'companions' ? 'border-[#5ef2ff] bg-[#2a2f55] text-cyan-100' : 'border-slate-600 text-slate-400'}`}>Компаньоны · 💎</button>
-        <button onClick={() => setTab('cosmetics')} className={`border-2 px-3 py-2 text-[9px] ${tab === 'cosmetics' ? 'border-fuchsia-300 bg-[#2a2f55] text-fuchsia-100' : 'border-slate-600 text-slate-400'}`}>Косметика · 🔶</button>
+        <button onClick={() => setTab('goods')} className={`border-2 px-3 py-2 text-[9px] ${tab === 'goods' ? 'border-yellow-300 bg-[#2a2f55] text-yellow-200' : 'border-slate-600 text-slate-400'}`}>{t('Бойцы и оружие · 🪙')}</button>
+        <button onClick={() => setTab('companions')} className={`border-2 px-3 py-2 text-[9px] ${tab === 'companions' ? 'border-[#5ef2ff] bg-[#2a2f55] text-cyan-100' : 'border-slate-600 text-slate-400'}`}>{t('Компаньоны · 💎')}</button>
+        <button onClick={() => setTab('cosmetics')} className={`border-2 px-3 py-2 text-[9px] ${tab === 'cosmetics' ? 'border-fuchsia-300 bg-[#2a2f55] text-fuchsia-100' : 'border-slate-600 text-slate-400'}`}>{t('Косметика · 🔶')}</button>
       </div>
 
       {tab === 'goods' && (
         <>
-          <div className="mb-3 text-[10px] text-orange-300">Бойцы</div>
+          <div className="mb-3 text-[10px] text-orange-300">{t('Бойцы')}</div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {HEROES.filter((h) => h.source === 'shop').map((h) => {
               const owned = meta.heroes.includes(h.id);
               return (
                 <div key={h.id} className="px-panel flex flex-col items-center p-3">
                   <div className="flex h-[88px] items-end justify-center"><Sprite id={`h_${h.id}`} size={4} /></div>
-                  <div className="mt-2 text-[10px] text-yellow-100">{h.name}</div>
-                  <div className="mt-1 text-[8px] text-slate-400">{h.title}</div>
+                  <div className="mt-2 text-[10px] text-yellow-100">{t(h.name)}</div>
+                  <div className="mt-1 text-[8px] text-slate-400">{t(h.title)}</div>
                   <RarityTag rarity={h.rarity} />
-                  <div className="mt-1 min-h-[24px] text-center text-[7px] leading-3 text-slate-400">{h.skillName}: {h.skillDesc}</div>
+                  <div className="mt-1 min-h-[24px] text-center text-[7px] leading-3 text-slate-400">{t(h.skillName)}: {t(h.skillDesc)}</div>
                   <button disabled={owned} onClick={() => act(buyHero(meta, h.id))}
                     className={`mt-2 w-full border-2 px-2 py-1 text-[8px] ${owned ? 'border-slate-700 text-slate-500' : meta.wallet >= (h.price ?? 0) ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
-                    {owned ? 'куплен' : `${h.price ?? 0} 🪙`}
+                    {owned ? t('куплен') : `${h.price ?? 0} 🪙`}
                   </button>
                 </div>
               );
             })}
           </div>
 
-          <div className="mb-3 mt-8 text-[10px] text-orange-300">Оружие (второй слот в походе; эти модели есть только здесь)</div>
+          <div className="mb-3 mt-8 text-[10px] text-orange-300">{t('Оружие (второй слот в походе; эти модели есть только здесь)')}</div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {WEAPONS.filter((w) => WEAPON_PRICES[w.id] !== undefined).map((w) => {
               const owned = meta.weapons.includes(w.id);
@@ -231,12 +232,12 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
               return (
                 <div key={w.id} className="px-panel flex flex-col items-center p-3" style={{ borderColor: RARITY_COLORS[w.rarity] }}>
                   <div className="flex h-14 items-center justify-center"><Sprite id={`w_${w.id}`} size={3} /></div>
-                  <div className="mt-2 text-center text-[9px] leading-4" style={{ color: RARITY_COLORS[w.rarity] }}>{w.name}</div>
-                  <div className="mt-1 text-[7px] text-slate-500">{RARITY_NAMES[w.rarity]}</div>
-                  <div className="mt-2 text-center text-[7px] leading-3 text-slate-400">{w.desc}</div>
+                  <div className="mt-2 text-center text-[9px] leading-4" style={{ color: RARITY_COLORS[w.rarity] }}>{t(w.name)}</div>
+                  <div className="mt-1 text-[7px] text-slate-500">{t(RARITY_NAMES[w.rarity])}</div>
+                  <div className="mt-2 text-center text-[7px] leading-3 text-slate-400">{t(w.desc)}</div>
                   <button disabled={owned} onClick={() => act(buyWeapon(meta, w.id))}
                     className={`mt-3 w-full border-2 px-2 py-1 text-[8px] ${owned ? 'border-slate-700 text-slate-500' : meta.wallet >= price ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
-                    {owned ? 'куплено' : `${price} 🪙`}
+                    {owned ? t('куплено') : `${price} 🪙`}
                   </button>
                 </div>
               );
@@ -247,10 +248,10 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
 
       {tab === 'cosmetics' && (
         <>
-          <p className="mb-3 text-center text-[9px] leading-5 text-fuchsia-100">Искры 🔶: {meta.sparks}. След героя и цвет пуль. Не влияет на бой. Получаются за испытания в походе.</p>
+          <p className="mb-3 text-center text-[9px] leading-5 text-fuchsia-100">{t('Искры 🔶: {n}. След героя и цвет пуль. Не влияет на бой. Получаются за испытания в походе.', { n: meta.sparks })}</p>
           {(['trail', 'tracer'] as const).map((kind) => (
             <div key={kind} className="mb-5">
-              <div className="mb-2 text-[10px] text-fuchsia-200">{kind === 'trail' ? 'След героя' : 'Трассер пуль'}</div>
+              <div className="mb-2 text-[10px] text-fuchsia-200">{kind === 'trail' ? t('След героя') : t('Трассер пуль')}</div>
               <div className="grid gap-3 sm:grid-cols-3">
                 {cosmeticList(kind).map((c) => {
                   const owned = meta.cosmetics.includes(c.id);
@@ -259,8 +260,8 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
                   return (
                     <div key={c.id} className="px-panel flex flex-col items-center p-3" style={{ borderColor: '#f0a6ff' }}>
                       <div className="h-3 w-full" style={{ background: swatch }} />
-                      <div className="mt-3 text-center text-[9px] text-fuchsia-100">{c.name}</div>
-                      <div className="mt-2 min-h-[30px] text-center text-[7px] leading-3 text-slate-300">{c.desc}</div>
+                      <div className="mt-3 text-center text-[9px] text-fuchsia-100">{t(c.name)}</div>
+                      <div className="mt-2 min-h-[30px] text-center text-[7px] leading-3 text-slate-300">{t(c.desc)}</div>
                       {!owned ? (
                         <button onClick={() => act(buyCosmetic(meta, c.id))}
                           className={`mt-3 w-full border-2 px-2 py-1 text-[8px] ${meta.sparks >= c.price ? 'border-fuchsia-300 bg-[#4a1d5a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
@@ -269,7 +270,7 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
                       ) : (
                         <button onClick={() => act(toggleCosmetic(meta, c.id))}
                           className={`mt-3 w-full border-2 px-2 py-1 text-[8px] ${worn ? 'border-yellow-300 text-yellow-200' : 'border-slate-500 text-slate-200 hover:brightness-110'}`}>
-                          {worn ? 'надето · снять' : 'надеть'}
+                          {worn ? t('надето · снять') : t('надеть')}
                         </button>
                       )}
                     </div>
@@ -283,18 +284,18 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
 
       {tab === 'companions' && (
         <>
-          <p className="mb-4 text-center text-[9px] leading-5 text-cyan-100">Компаньоны летают за героем и дают бонус. Кристаллы 💎 дают за боссов и победы. Выбрать спутника — у сундука снаряжения.</p>
+          <p className="mb-4 text-center text-[9px] leading-5 text-cyan-100">{t('Компаньоны летают за героем и дают бонус. Кристаллы 💎 дают за боссов и победы. Выбрать спутника — у сундука снаряжения.')}</p>
           <div className="grid gap-3 sm:grid-cols-3">
             {COMPANIONS.map((c) => {
               const owned = meta.companions.includes(c.id);
               return (
                 <div key={c.id} className="px-panel flex flex-col items-center p-3" style={{ borderColor: '#5ef2ff' }}>
                   <div className="flex h-14 items-center justify-center"><Sprite id={`c_${c.id}`} size={4} /></div>
-                  <div className="mt-2 text-center text-[9px] text-cyan-100">{c.name}</div>
-                  <div className="mt-2 min-h-[30px] text-center text-[7px] leading-3 text-slate-300">{c.desc}</div>
+                  <div className="mt-2 text-center text-[9px] text-cyan-100">{t(c.name)}</div>
+                  <div className="mt-2 min-h-[30px] text-center text-[7px] leading-3 text-slate-300">{t(c.desc)}</div>
                   <button disabled={owned} onClick={() => act(buyCompanion(meta, c.id))}
                     className={`mt-3 w-full border-2 px-2 py-1 text-[8px] ${owned ? 'border-slate-700 text-slate-500' : meta.gems >= c.price ? 'border-[#5ef2ff] bg-[#1d4a5a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
-                    {owned ? 'куплен' : `${c.price} 💎`}
+                    {owned ? t('куплен') : `${c.price} 💎`}
                   </button>
                 </div>
               );
@@ -311,7 +312,7 @@ function LoadoutPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) =>
   const hero = HEROES.find((h) => h.id === meta.loadout.hero) ?? HEROES[0];
   return (
     <div>
-      <div className="mb-3 text-[10px] text-orange-300">Боец</div>
+      <div className="mb-3 text-[10px] text-orange-300">{t('Боец')}</div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {HEROES.map((h) => {
           const owned = meta.heroes.includes(h.id);
@@ -320,10 +321,10 @@ function LoadoutPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) =>
             <button key={h.id} disabled={!owned} onClick={() => { setMeta((m) => setLoadout(m, h.id, m.loadout.weapon)); sfx('swap'); }}
               className={`px-panel px-tile flex flex-col items-center p-3 ${sel ? '!border-yellow-300' : owned ? 'opacity-80' : 'opacity-40 grayscale'}`}>
               <div className="flex h-[88px] items-end justify-center"><Sprite id={`h_${h.id}`} size={4} className={sel ? 'floaty' : ''} /></div>
-              <div className="mt-3 text-xs text-yellow-100">{h.name}</div>
-              <div className="mt-1 text-[8px] text-slate-400">{h.title}</div>
+              <div className="mt-3 text-xs text-yellow-100">{t(h.name)}</div>
+              <div className="mt-1 text-[8px] text-slate-400">{t(h.title)}</div>
               <RarityTag rarity={h.rarity} />
-              {!owned && <div className="mt-2 text-[7px] text-orange-300">{h.source === 'shop' ? `купить у Ивы: ${h.price} 🪙` : 'выпадает из сундуков'}</div>}
+              {!owned && <div className="mt-2 text-[7px] text-orange-300">{h.source === 'shop' ? t('купить у Ивы: {n} 🪙', { n: h.price ?? 0 }) : t('выпадает из сундуков')}</div>}
             </button>
           );
         })}
@@ -331,21 +332,21 @@ function LoadoutPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) =>
 
       <div className="px-panel mt-6 grid gap-4 p-4 sm:grid-cols-2">
         <div>
-          <div className="mb-2 text-sm text-yellow-200">{hero.name} — {hero.title}</div>
-          <p className="mb-3 text-[9px] leading-5 text-slate-300">{hero.desc}</p>
-          <Stat label="Здоровье" v={hero.hp} max={8} color="#e0463f" />
-          <Stat label="Броня" v={hero.armor} max={8} color="#9fb3d1" />
-          <Stat label="Энергия" v={hero.energy} max={300} color="#4aa8ff" />
-          <Stat label="Скорость" v={hero.speed} max={100} color="#7bf0a0" />
-          <div className="mt-3 text-[9px] text-green-300">✦ {hero.skillName} <span className="text-slate-500">({hero.skillCd}с)</span></div>
-          <p className="mt-1 text-[8px] leading-4 text-slate-300">{hero.skillDesc}</p>
+          <div className="mb-2 text-sm text-yellow-200">{t(hero.name)} — {t(hero.title)}</div>
+          <p className="mb-3 text-[9px] leading-5 text-slate-300">{t(hero.desc)}</p>
+          <Stat label={t('Здоровье')} v={hero.hp} max={8} color="#e0463f" />
+          <Stat label={t('Броня')} v={hero.armor} max={8} color="#9fb3d1" />
+          <Stat label={t('Энергия')} v={hero.energy} max={300} color="#4aa8ff" />
+          <Stat label={t('Скорость')} v={hero.speed} max={100} color="#7bf0a0" />
+          <div className="mt-3 text-[9px] text-green-300">✦ {t(hero.skillName)} <span className="text-slate-500">({hero.skillCd}{t('с')})</span></div>
+          <p className="mt-1 text-[8px] leading-4 text-slate-300">{t(hero.skillDesc)}</p>
         </div>
         <div>
-          <div className="mb-2 text-[10px] text-slate-400">Второе оружие</div>
+          <div className="mb-2 text-[10px] text-slate-400">{t('Второе оружие')}</div>
           <div className="mb-5 grid grid-cols-3 gap-2">
             <button onClick={() => { setMeta((m) => setLoadout(m, m.loadout.hero, null)); sfx('click'); }}
               className={`px-panel px-tile p-2 text-[7px] ${meta.loadout.weapon === null ? '!border-yellow-300' : 'opacity-80'}`}>
-              стандартное<br /><span className="text-slate-500">{WEAPONS.find((w) => w.id === hero.weapons[1])?.name ?? '—'}</span>
+              {t('стандартное')}<br /><span className="text-slate-500">{t(WEAPONS.find((w) => w.id === hero.weapons[1])?.name ?? '—')}</span>
             </button>
             {meta.weapons.map((id) => {
               const w = WEAPONS.find((x) => x.id === id);
@@ -355,17 +356,17 @@ function LoadoutPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) =>
                 <button key={id} onClick={() => { setMeta((m) => setLoadout(m, m.loadout.hero, id)); sfx('swap'); }}
                   className={`px-panel px-tile flex flex-col items-center p-2 ${sel ? '!border-yellow-300' : 'opacity-80'}`}>
                   <Sprite id={`w_${id}`} size={2} />
-                  <span className="mt-1 text-center text-[7px]" style={{ color: RARITY_COLORS[w.rarity] }}>{w.name}</span>
+                  <span className="mt-1 text-center text-[7px]" style={{ color: RARITY_COLORS[w.rarity] }}>{t(w.name)}</span>
                 </button>
               );
             })}
           </div>
-          {meta.weapons.length === 0 && <p className="mb-4 text-[8px] leading-4 text-slate-500">Купите оружие у Торговки Ивы — оно появится здесь.</p>}
+          {meta.weapons.length === 0 && <p className="mb-4 text-[8px] leading-4 text-slate-500">{t('Купите оружие у Торговки Ивы — оно появится здесь.')}</p>}
 
-          <div className="mb-2 text-[10px] text-slate-400">Компаньон</div>
+          <div className="mb-2 text-[10px] text-slate-400">{t('Компаньон')}</div>
           <div className="grid grid-cols-2 gap-2">
             <button onClick={() => { setMeta((m) => setCompanion(m, null)); sfx('click'); }}
-              className={`px-panel px-tile p-2 text-[7px] ${meta.loadout.companion === null ? '!border-yellow-300' : 'opacity-80'}`}>без компаньона</button>
+              className={`px-panel px-tile p-2 text-[7px] ${meta.loadout.companion === null ? '!border-yellow-300' : 'opacity-80'}`}>{t('без компаньона')}</button>
             {meta.companions.map((id) => {
               const c = COMPANIONS.find((x) => x.id === id);
               if (!c) return null;
@@ -374,13 +375,13 @@ function LoadoutPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) =>
                 <button key={id} onClick={() => { setMeta((m) => setCompanion(m, id)); sfx('swap'); }}
                   className={`px-panel px-tile flex flex-col items-center p-2 ${sel ? '!border-[#5ef2ff]' : 'opacity-80'}`}>
                   <Sprite id={`c_${id}`} size={2} />
-                  <span className="mt-1 text-center text-[7px] text-cyan-100">{c.name}</span>
-                  <span className="text-center text-[6px] leading-3 text-slate-400">{c.desc}</span>
+                  <span className="mt-1 text-center text-[7px] text-cyan-100">{t(c.name)}</span>
+                  <span className="text-center text-[6px] leading-3 text-slate-400">{t(c.desc)}</span>
                 </button>
               );
             })}
           </div>
-          {meta.companions.length === 0 && <p className="mt-3 text-[8px] leading-4 text-slate-500">Компаньонов покупают за 💎 у Торговки Ивы (вкладка «Компаньоны»).</p>}
+          {meta.companions.length === 0 && <p className="mt-3 text-[8px] leading-4 text-slate-500">{t('Компаньонов покупают за 💎 у Торговки Ивы (вкладка «Компаньоны»).')}</p>}
         </div>
       </div>
     </div>
@@ -390,7 +391,7 @@ function LoadoutPanel({ meta, setMeta }: { meta: Meta; setMeta: (f: (m: Meta) =>
 // ------------------------------------------------------------------ редкость бойца: цветная подпись
 function RarityTag({ rarity }: { rarity: keyof typeof RARITY_BY_ID }) {
   const r = RARITY_BY_ID[rarity];
-  return <div className="mt-1 text-[7px]" style={{ color: r.color }}>{r.name}</div>;
+  return <div className="mt-1 text-[7px]" style={{ color: r.color }}>{t(r.name)}</div>;
 }
 
 // ------------------------------------------------------------------ сундуки: бойцы за 🪙, шансы по редкости
@@ -437,7 +438,7 @@ function ChestPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   const offset = -(REEL_STOP * REEL_CELL) + REEL_VIEW / 2 - REEL_CELL / 2;
   return (
     <div>
-      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">Сундук стоит {CHEST_PRICE} 🪙. Внутри — боец одной из редкостей. Повтор возвращает монеты.</p>
+      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{t('Сундук стоит {n} 🪙. Внутри — боец одной из редкостей. Повтор возвращает монеты.', { n: CHEST_PRICE })}</p>
       <div className="px-panel mb-5 flex flex-col items-center gap-3 p-4">
         {reel ? (
           <div className="relative h-[88px] overflow-hidden" style={{ width: REEL_VIEW }}>
@@ -463,24 +464,24 @@ function ChestPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
         )}
         {dropHero && drop && !opening && (
           <div className="text-center">
-            <div className="text-[11px]" style={{ color: RARITY_BY_ID[drop.rarity].color }}>{RARITY_BY_ID[drop.rarity].name}: {dropHero.name} — {dropHero.title}</div>
-            {drop.refund > 0 && <div className="mt-1 text-[8px] text-orange-300">повтор: +{drop.refund} 🪙</div>}
+            <div className="text-[11px]" style={{ color: RARITY_BY_ID[drop.rarity].color }}>{t(RARITY_BY_ID[drop.rarity].name)}: {t(dropHero.name)} — {t(dropHero.title)}</div>
+            {drop.refund > 0 && <div className="mt-1 text-[8px] text-orange-300">{t('повтор: +{n} 🪙', { n: drop.refund })}</div>}
           </div>
         )}
         <button disabled={!can} onClick={open}
           className={`border-2 px-4 py-2 text-[9px] ${can ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
-          {opening ? 'Открываем…' : `Открыть · ${CHEST_PRICE} 🪙`}
+          {opening ? t('Открываем…') : t('Открыть · {n} 🪙', { n: CHEST_PRICE })}
         </button>
       </div>
-      <div className="mb-3 text-[10px] text-orange-300">Шансы редкости</div>
+      <div className="mb-3 text-[10px] text-orange-300">{t('Шансы редкости')}</div>
       <div className="grid gap-2 sm:grid-cols-2">
         {RARITIES.map((r) => {
-          const names = CHEST_POOL.filter((h) => h.rarity === r.id).map((h) => h.name).join(', ');
+          const names = CHEST_POOL.filter((h) => h.rarity === r.id).map((h) => t(h.name)).join(', ');
           return (
             <div key={r.id} className="px-panel p-2 text-[8px] leading-4">
-              <div style={{ color: r.color }}>{r.name} · {r.weight}%</div>
+              <div style={{ color: r.color }}>{t(r.name)} · {r.weight}%</div>
               <div className="text-slate-400">{names || '—'}</div>
-              <div className="text-slate-500">повтор: +{r.dupe} 🪙</div>
+              <div className="text-slate-500">{t('повтор: +{n} 🪙', { n: r.dupe })}</div>
             </div>
           );
         })}
@@ -511,7 +512,7 @@ function WheelPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   const gradient = `conic-gradient(${WHEEL_COLORS.map((c, i) => `${c} ${i * (100 / WHEEL_COLORS.length)}% ${(i + 1) * (100 / WHEEL_COLORS.length)}%`).join(', ')})`;
   return (
     <div>
-      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">Одно бесплатное вращение в час. Призы — монеты 🪙 и искры 🔶.</p>
+      <p className="mb-4 text-center text-[9px] leading-5 text-slate-300">{t('Одно бесплатное вращение в час. Призы — монеты 🪙 и искры 🔶.')}</p>
       <div className="relative mx-auto mb-4 h-[200px] w-[200px]">
         <div className="absolute left-1/2 -top-2 z-10 -translate-x-1/2 text-[14px] text-yellow-300">▼</div>
         <div className="h-full w-full rounded-full border-4 border-[#3a2a18]"
@@ -519,11 +520,11 @@ function WheelPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
       </div>
       <div className="flex flex-col items-center gap-2">
         <div className="text-[9px] text-slate-300">
-          {left > 0 ? `Следующее бесплатное вращение через ${formatWait(left)}` : 'Бесплатное вращение готово!'}
+          {left > 0 ? t('Следующее бесплатное вращение через {n}', { n: formatWait(left) }) : t('Бесплатное вращение готово!')}
         </div>
         <button disabled={left > 0 || spinning} onClick={spin}
           className={`border-2 px-4 py-2 text-[9px] ${left <= 0 && !spinning ? 'border-yellow-300 bg-[#2a6a4a] text-white hover:brightness-110' : 'border-slate-600 text-slate-500'}`}>
-          {spinning ? 'Крутится…' : 'Крутить'}
+          {spinning ? t('Крутится…') : t('Крутить')}
         </button>
       </div>
       <div className="mt-5 text-center text-[8px] leading-5 text-slate-400">

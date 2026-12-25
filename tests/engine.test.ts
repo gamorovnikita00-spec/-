@@ -3,6 +3,8 @@ import { Game } from '../game/engine';
 import { drawGame } from '../game/render';
 import { HEROES } from '../game/heroes';
 import { mkWeapon } from '../game/weapons';
+import { applySettings } from '../game/settings';
+applySettings({ lang: 'en' }); // тексты баннеров проверяем на английском
 let winN = 0, deadN = 0, perkN = 0;
 const g: Game = new Game(cvStub(), cvStub(), HEROES[0], { onDead: () => deadN++, onWin: () => winN++, onPerks: () => perkN++, onPause: noop });
 const anyG = g as any;
@@ -307,10 +309,10 @@ import { done } from './stub';
   check('floor 6 boss is the final boss', fb && fb.def.id === 'finalBoss', { id: fb && fb.def.id });
   fb.spawn = 0; tick(30);
   check('starts in phase 1', fb.phase === 1 && fb.st !== 'phase');
-  check('spawn banner says FINAL BOSS with phase 1 name', g.banner?.text === 'ФИНАЛЬНЫЙ БОСС' && g.banner?.sub.includes('Пепельный страж'), { banner: g.banner });
+  check('spawn banner says FINAL BOSS with phase 1 name', g.banner?.text === 'FINAL BOSS' && g.banner?.sub.includes('Ash Warden'), { banner: g.banner });
   fb.hp = fb.maxHp * 0.6; tick(2);
   check('below 66% -> phase 2 with a pause', fb.phase === 2 && fb.st === 'phase' && fb.invuln === true, { phase: fb.phase, st: fb.st });
-  check('phase 2 banner shows its name', g.banner?.text === 'ОГНЕННЫЙ ПРИЛИВ', { banner: g.banner });
+  check('phase 2 banner shows its name', g.banner?.text === 'FIRE TIDE', { banner: g.banner });
   check('phase change starts a cutscene with 4 dialogue lines', g.cut !== null && g.cut.stage === 'intro' && g.cut.lines.length === 4, { cut: g.cut });
   tick(90);
   check('talk: world is frozen (hero does not move while cutscene runs)', g.cut?.stage === 'talk' && fb.shownPhase === 1, { stage: g.cut?.stage, shown: fb.shownPhase });
@@ -329,7 +331,7 @@ import { done } from './stub';
   check('pause ends, boss attacks again', fb.st !== 'phase' && fb.invuln === false, { st: fb.st });
   fb.hp = fb.maxHp * 0.2; tick(2);
   check('below 33% -> phase 3', fb.phase === 3 && fb.st === 'phase');
-  check('phase 3 banner shows its name', g.banner?.text === 'ПОСЛЕДНЕЕ ПЛАМЯ', { banner: g.banner });
+  check('phase 3 banner shows its name', g.banner?.text === 'LAST FLAME', { banner: g.banner });
   check('meteor marks remember their fall time', fb.pend.every((m) => m.kind !== 'meteor' || (m.max ?? 0) > 0));
 }
 

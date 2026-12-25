@@ -1,3 +1,4 @@
+import { t } from './i18n';
 // Колесо фортуны в лобби: одно бесплатное вращение в час. Призы — монеты 🪙 или искры 🔶.
 export const WHEEL_COOLDOWN_MS = 60 * 60 * 1000;
 
@@ -36,5 +37,5 @@ export function wheelReadyIn(last: number, now: number): number {
 
 export function formatWait(ms: number): string {
   const min = Math.ceil(ms / 60000);
-  return min <= 1 ? 'меньше минуты' : `${min} мин`;
+  return min <= 1 ? t('меньше минуты') : t('{n} мин', { n: min });
 }

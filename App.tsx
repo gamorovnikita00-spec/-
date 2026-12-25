@@ -8,6 +8,7 @@ import {
   loadMeta, saveMeta, bankRun as bankMeta, countRun, runHero, runCompanion, runCosmetics, heroDef, type Meta,
 } from './game/meta';
 import { LobbyScreen } from './Lobby';
+import { t } from './game/i18n';
 import { initYandexSdk, sdkLoadingReady, sdkGameplayStart, sdkGameplayStop } from './game/ysdk';
 import { Sprite, Overlay, Snow } from './ui';
 
@@ -146,41 +147,41 @@ export default function App() {
           onClick={() => applySettings({ muted: !settings.muted })}
           className="absolute bottom-3 left-3 z-10 border-2 border-slate-600 bg-black/60 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
         >
-          {settings.muted ? '🔇 звук выкл (M)' : '🔊 звук (M)'}
+          {settings.muted ? t('🔇 звук выкл (M)') : t('🔊 звук (M)')}
         </button>
         <button
           onClick={() => gameRef.current?.togglePause()}
           className="absolute bottom-3 left-44 z-10 border-2 border-slate-600 bg-black/60 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
         >
-          ⏸ пауза (Esc)
+          ⏸ {t('пауза (Esc)')}
         </button>
 
         {paused && !settingsOpen && (
           <Overlay>
             <div className="px-panel pop w-[420px] max-w-[92vw] p-6 text-center">
-              <h2 className="mb-6 text-xl text-yellow-200">ПАУЗА</h2>
+              <h2 className="mb-6 text-xl text-yellow-200">{t('ПАУЗА')}</h2>
               <div className="flex flex-col gap-4">
-                <button className="px-btn" onClick={() => gameRef.current?.resume()}>Продолжить</button>
-                <button className="px-btn alt" onClick={() => setSettingsOpen(true)}>Настройки</button>
-                <button className="px-btn alt" onClick={() => setRunId((x) => x + 1)}>Начать заново</button>
-                <button className="px-btn alt" onClick={toMenu}>В лобби</button>
+                <button className="px-btn" onClick={() => gameRef.current?.resume()}>{t('Продолжить')}</button>
+                <button className="px-btn alt" onClick={() => setSettingsOpen(true)}>{t('Настройки')}</button>
+                <button className="px-btn alt" onClick={() => setRunId((x) => x + 1)}>{t('Начать заново')}</button>
+                <button className="px-btn alt" onClick={toMenu}>{t('В лобби')}</button>
               </div>
-              <p className="mt-6 text-[9px] leading-5 text-slate-400">WASD — ход · Мышь — прицел и огонь<br />ПРОБЕЛ — умение · Q / ПКМ — смена оружия · E — взять</p>
+              <p className="mt-6 text-[9px] leading-5 text-slate-400">{t('WASD — ход · Мышь — прицел и огонь')}<br />{t('ПРОБЕЛ — умение · Q / ПКМ — смена оружия · E — взять')}</p>
             </div>
           </Overlay>
         )}
 
         {settingsOpen && (
           <Overlay dark>
-            <SettingsPanel onBack={() => setSettingsOpen(false)} backLabel="← К паузе" />
+            <SettingsPanel onBack={() => setSettingsOpen(false)} backLabel={t('← К паузе')} />
           </Overlay>
         )}
 
         {perks && (
           <Overlay>
             <div className="pop w-[900px] max-w-[96vw] p-4 text-center">
-              <h2 className="mb-2 text-lg text-yellow-200 sm:text-2xl">ВЫБЕРИТЕ НАГРАДУ</h2>
-              <p className="mb-6 text-[10px] text-slate-400">Босс повержен! Усиление останется до конца забега.</p>
+              <h2 className="mb-2 text-lg text-yellow-200 sm:text-2xl">{t('ВЫБЕРИТЕ НАГРАДУ')}</h2>
+              <p className="mb-6 text-[10px] text-slate-400">{t('Босс повержен! Усиление останется до конца забега.')}</p>
               <div className="flex flex-col gap-4 sm:flex-row">
                 {perks.map((p) => (
                   <button
@@ -189,8 +190,8 @@ export default function App() {
                     className="px-panel px-tile flex-1 p-4 hover:-translate-y-2"
                   >
                     <div className="mb-3 text-4xl">{p.icon}</div>
-                    <div className="mb-3 text-xs text-yellow-200">{p.name}</div>
-                    <div className="text-[9px] leading-4 text-slate-300">{p.desc}</div>
+                    <div className="mb-3 text-xs text-yellow-200">{t(p.name)}</div>
+                    <div className="text-[9px] leading-4 text-slate-300">{t(p.desc)}</div>
                   </button>
                 ))}
               </div>
@@ -201,13 +202,13 @@ export default function App() {
         {dead && (
           <Overlay dark>
             <div className="px-panel pop w-[460px] max-w-[92vw] p-6 text-center">
-              <h2 className="mb-2 text-2xl text-red-400">ВЫ ПОГИБЛИ</h2>
-              <p className="mb-5 text-[10px] text-slate-400">{dead.hero} пал в глубинах…</p>
+              <h2 className="mb-2 text-2xl text-red-400">{t('ВЫ ПОГИБЛИ')}</h2>
+              <p className="mb-5 text-[10px] text-slate-400">{t('{hero} пал в глубинах…', { hero: t(dead.hero) })}</p>
               <StatsTable s={dead} />
-              <p className="mt-4 text-[9px] text-yellow-200">Монеты за поход уже в кошельке лобби.</p>
+              <p className="mt-4 text-[9px] text-yellow-200">{t('Монеты за поход уже в кошельке лобби.')}</p>
               <div className="mt-6 flex flex-col gap-4">
-                <button className="px-btn" onClick={() => setRunId((x) => x + 1)}>Ещё раз</button>
-                <button className="px-btn alt" onClick={toMenu}>В лобби</button>
+                <button className="px-btn" onClick={() => setRunId((x) => x + 1)}>{t('Ещё раз')}</button>
+                <button className="px-btn alt" onClick={toMenu}>{t('В лобби')}</button>
               </div>
             </div>
           </Overlay>
@@ -216,12 +217,12 @@ export default function App() {
         {win && (
           <Overlay dark>
             <div className="px-panel pop w-[480px] max-w-[92vw] p-6 text-center">
-              <h2 className="title-glow mb-2 text-2xl">ПОБЕДА!</h2>
-              <p className="mb-5 text-[10px] leading-5 text-slate-300">Вы прошли {win.floor} этажей Глубин Эмбера. Но тьма внизу ещё не кончилась…</p>
+              <h2 className="title-glow mb-2 text-2xl">{t('ПОБЕДА!')}</h2>
+              <p className="mb-5 text-[10px] leading-5 text-slate-300">{t('Вы прошли {n} этажей Глубин Эмбера. Но тьма внизу ещё не кончилась…', { n: win.floor })}</p>
               <StatsTable s={win} />
               <div className="mt-6 flex flex-col gap-4">
-                <button className="px-btn" onClick={() => { setWin(null); gameRef.current?.continueAfterWin(); sdkGameplayStart(); }}>Продолжить спуск</button>
-                <button className="px-btn alt" onClick={toMenu}>В лобби</button>
+                <button className="px-btn" onClick={() => { setWin(null); gameRef.current?.continueAfterWin(); sdkGameplayStart(); }}>{t('Продолжить спуск')}</button>
+                <button className="px-btn alt" onClick={toMenu}>{t('В лобби')}</button>
               </div>
             </div>
           </Overlay>
@@ -249,7 +250,7 @@ export default function App() {
           <div key="title" className="view-in flex min-h-[90vh] w-full flex-col items-center justify-center">
             <div className="title-drop mb-2 text-center">
               <h1 className="title-glow text-4xl leading-tight sm:text-6xl">EMBER DEPTHS</h1>
-              <p className="mt-4 text-[10px] text-orange-200 sm:text-xs">пиксельный рогалик · глубины, оружие, боссы</p>
+              <p className="mt-4 text-[10px] text-orange-200 sm:text-xs">{t('пиксельный рогалик · глубины, оружие, боссы')}</p>
             </div>
 
             <div className="floaty my-6">
@@ -257,37 +258,37 @@ export default function App() {
             </div>
 
             <div className="flex flex-col items-center gap-4">
-              <button className="px-btn menu-btn menu-btn-primary menu-in text-sm" style={{ animationDelay: '0.15s' }} onClick={() => setScreen('lobby')}>▶ Играть</button>
-              <button className="px-btn alt menu-btn menu-in text-sm" style={{ animationDelay: '0.22s' }} onClick={() => go('arsenal')}>Арсенал</button>
-              <button className="px-btn alt menu-btn menu-in text-sm" style={{ animationDelay: '0.29s' }} onClick={() => go('settings')}>Настройки</button>
-              <button className="px-btn alt menu-btn menu-in text-sm" style={{ animationDelay: '0.36s' }} onClick={() => go('help')}>Как играть</button>
+              <button className="px-btn menu-btn menu-btn-primary menu-in text-sm" style={{ animationDelay: '0.15s' }} onClick={() => setScreen('lobby')}>▶ {t('Играть')}</button>
+              <button className="px-btn alt menu-btn menu-in text-sm" style={{ animationDelay: '0.22s' }} onClick={() => go('arsenal')}>{t('Арсенал')}</button>
+              <button className="px-btn alt menu-btn menu-in text-sm" style={{ animationDelay: '0.29s' }} onClick={() => go('settings')}>{t('Настройки')}</button>
+              <button className="px-btn alt menu-btn menu-in text-sm" style={{ animationDelay: '0.36s' }} onClick={() => go('help')}>{t('Как играть')}</button>
             </div>
 
-            {meta.totals.bestFloor > 0 && <div className="mt-8 text-[9px] text-slate-400">Рекорд: этаж {meta.totals.bestFloor}</div>}
-            <div className="mt-4 text-[8px] text-slate-500">Монет: {meta.wallet} · Герой: {hero.name}</div>
+            {meta.totals.bestFloor > 0 && <div className="mt-8 text-[9px] text-slate-400">{t('Рекорд: этаж {n}', { n: meta.totals.bestFloor })}</div>}
+            <div className="mt-4 text-[8px] text-slate-500">{t('Монет: {n}', { n: meta.wallet })} · {t('Герой: {name}', { name: t(hero.name) })}</div>
           </div>
         )}
 
         {view !== 'title' && (
           <div key={view} className="view-in w-full">
             <div className="mb-6 flex items-center justify-between gap-3">
-              <button className="px-btn alt text-[10px]" onClick={toTitle}>← Назад</button>
+              <button className="px-btn alt text-[10px]" onClick={toTitle}>{t('← Назад')}</button>
               <h2 className="title-glow text-center text-base sm:text-2xl">
-                {view === 'arsenal' ? 'Арсенал' : view === 'help' ? 'Как играть' : 'Настройки'}
+                {view === 'arsenal' ? t('Арсенал') : view === 'help' ? t('Как играть') : t('Настройки')}
               </h2>
               <span className="w-[100px]" />
             </div>
 
             {view === 'arsenal' && (
               <div className="w-full">
-                <p className="mb-4 text-center text-[9px] leading-5 text-slate-400">{WEAPONS.length} видов оружия: стволы, магия, холодное. Редкое оружие выпадает из сундуков.</p>
+                <p className="mb-4 text-center text-[9px] leading-5 text-slate-400">{t('{n} видов оружия: стволы, магия, холодное. Редкое оружие выпадает из сундуков.', { n: WEAPONS.length })}</p>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {WEAPONS.map((w) => (
                     <div key={w.id} className="px-panel px-tile flex flex-col items-center p-3" style={{ borderColor: RARITY_COLORS[w.rarity] }}>
                       <div className="flex h-14 items-center justify-center"><Sprite id={`w_${w.id}`} size={w.id === 'sniper' || w.id === 'railgun' || w.id === 'katana' || w.id === 'rifle' ? 3 : 4} /></div>
-                      <div className="mt-2 text-center text-[9px] leading-4" style={{ color: RARITY_COLORS[w.rarity] }}>{w.name}</div>
-                      <div className="mt-1 text-[7px] text-slate-500">{RARITY_NAMES[w.rarity]}</div>
-                      <div className="mt-2 text-center text-[8px] leading-4 text-slate-400">{w.desc}</div>
+                      <div className="mt-2 text-center text-[9px] leading-4" style={{ color: RARITY_COLORS[w.rarity] }}>{t(w.name)}</div>
+                      <div className="mt-1 text-[7px] text-slate-500">{t(RARITY_NAMES[w.rarity])}</div>
+                      <div className="mt-2 text-center text-[8px] leading-4 text-slate-400">{t(w.desc)}</div>
                     </div>
                   ))}
                 </div>
@@ -296,39 +297,39 @@ export default function App() {
 
             {view === 'help' && (
               <div className="px-panel mx-auto w-full max-w-2xl p-5 text-[10px] leading-6 text-slate-200">
-                <p className="mb-3 text-yellow-200">Управление</p>
+                <p className="mb-3 text-yellow-200">{t('Управление')}</p>
                 <ul className="mb-5 space-y-1">
-                  <li><b className="text-white">WASD / стрелки</b> — движение</li>
-                  <li><b className="text-white">Мышь</b> — прицел, <b className="text-white">ЛКМ</b> — огонь (удерживайте)</li>
-                  <li><b className="text-white">ПРОБЕЛ</b> — умение героя</li>
-                  <li><b className="text-white">Q / ПКМ / колесо</b> — сменить оружие</li>
-                  <li><b className="text-white">E</b> — взять оружие, войти в портал</li>
-                  <li><b className="text-white">Esc</b> — пауза, <b className="text-white">M</b> — звук</li>
-                  <li>На телефоне: левый палец — ход, правый — прицел и стрельба</li>
+                  <li><b className="text-white">WASD / {t('стрелки')}</b> — {t('движение')}</li>
+                  <li><b className="text-white">{t('Мышь')}</b> — {t('прицел')}, <b className="text-white">{t('ЛКМ')}</b> — {t('огонь (удерживайте)')}</li>
+                  <li><b className="text-white">{t('ПРОБЕЛ')}</b> — {t('умение героя')}</li>
+                  <li><b className="text-white">Q / {t('ПКМ')} / {t('колесо')}</b> — {t('сменить оружие')}</li>
+                  <li><b className="text-white">E</b> — {t('взять оружие, войти в портал')}</li>
+                  <li><b className="text-white">Esc</b> — {t('пауза')}, <b className="text-white">M</b> — {t('звук')}</li>
+                  <li>{t('На телефоне: левый палец — ход, правый — прицел и стрельба')}</li>
                 </ul>
-                <p className="mb-3 text-yellow-200">Лобби и валюта</p>
+                <p className="mb-3 text-yellow-200">{t('Лобби и валюта')}</p>
                 <ul className="mb-5 space-y-2 text-slate-300">
-                  <li>• В комнате ходите WASD / стрелками или кликом. Подойдите к жителю и нажмите E (или кликните по нему).</li>
-                  <li>• Торговка Ива стоит за прилавком: бойцы и оружие покупаются за монеты 🪙, компаньоны — за кристаллы 💎.</li>
-                  <li>• Старейшина Орм стоит в глубине комнаты и выдаёт квесты: награды в 🪙 и иногда 💎.</li>
-                  <li>• Сундук — снаряжение: боец, второе оружие и компаньон. Портал — начать поход.</li>
-                  <li>• Кристаллы 💎 падают за убийство боссов (2) и победу (5).</li>
+                  <li>{t('• В комнате ходите WASD / стрелками или кликом. Подойдите к жителю и нажмите E (или кликните по нему).')}</li>
+                  <li>{t('• Торговка Ива стоит за прилавком: бойцы и оружие покупаются за монеты 🪙, компаньоны — за кристаллы 💎.')}</li>
+                  <li>{t('• Старейшина Орм стоит в глубине комнаты и выдаёт квесты: награды в 🪙 и иногда 💎.')}</li>
+                  <li>{t('• Сундук — снаряжение: боец, второе оружие и компаньон. Портал — начать поход.')}</li>
+                  <li>{t('• Кристаллы 💎 падают за убийство боссов (2) и победу (5).')}</li>
                 </ul>
-                <p className="mb-3 text-yellow-200">Как выжить</p>
+                <p className="mb-3 text-yellow-200">{t('Как выжить')}</p>
                 <ul className="space-y-2 text-slate-300">
-                  <li>• Двери комнат закрываются, пока вы не победите все волны.</li>
-                  <li>• Каждый выстрел тратит энергию (синие шары от врагов). Пистолет и холодное оружие бесплатны.</li>
-                  <li>• Броня восстанавливается, если не получать урон. Здоровье — только сердцами.</li>
-                  <li>• Меч и топор отбивают вражеские пули. Бочки взрываются!</li>
-                  <li>• Лук и рельсотрон нужно заряжать: держите ЛКМ, отпустите для выстрела.</li>
-                  <li>• В конце этажа — босс. После победы выбирайте награду и прыгайте в портал.</li>
-                  <li>• <b className="text-white">Серия убийств</b>: убивайте врагов подряд (пауза не больше 3 секунд) — монеты за убийства растут до x4, а за рубеж x5, x10, x15… звучит фанфары.</li>
-                  <li>• Комната зачищена — вся оставшаяся добыча сама летит к вам. Стрелка у края экрана показывает путь к порталу или боссу.</li>
+                  <li>{t('• Двери комнат закрываются, пока вы не победите все волны.')}</li>
+                  <li>{t('• Каждый выстрел тратит энергию (синие шары от врагов). Пистолет и холодное оружие бесплатны.')}</li>
+                  <li>{t('• Броня восстанавливается, если не получать урон. Здоровье — только сердцами.')}</li>
+                  <li>{t('• Меч и топор отбивают вражеские пули. Бочки взрываются!')}</li>
+                  <li>{t('• Лук и рельсотрон нужно заряжать: держите ЛКМ, отпустите для выстрела.')}</li>
+                  <li>{t('• В конце этажа — босс. После победы выбирайте награду и прыгайте в портал.')}</li>
+                  <li>{t('• <b>Серия убийств</b>: убивайте врагов подряд (пауза не больше 3 секунд) — монеты за убийства растут до x4, а за рубеж x5, x10, x15… звучит фанфары.')}</li>
+                  <li>{t('• Комната зачищена — вся оставшаяся добыча сама летит к вам. Стрелка у края экрана показывает путь к порталу или боссу.')}</li>
                 </ul>
               </div>
             )}
 
-            {view === 'settings' && <SettingsPanel onBack={toTitle} backLabel="← В меню" inline />}
+            {view === 'settings' && <SettingsPanel onBack={toTitle} backLabel={t('← В меню')} inline />}
           </div>
         )}
       </div>
@@ -357,30 +358,37 @@ function SettingsPanel({ onBack, backLabel, inline }: { onBack: () => void; back
 
   return (
     <div className={`px-panel pop w-[640px] max-w-[94vw] max-h-[90vh] overflow-y-auto p-5 ${inline ? 'mx-auto' : ''}`} style={{ cursor: 'default' }}>
-      <h2 className="mb-4 text-center text-base text-yellow-200 sm:text-lg">НАСТРОЙКИ</h2>
+      <h2 className="mb-4 text-center text-base text-yellow-200 sm:text-lg">{t('НАСТРОЙКИ')}</h2>
 
-      <Section title="Звук">
-        <Toggle label="Звук" on={!s.muted} onChange={(on) => applySettings({ muted: !on })} />
-        <Slider label="Эффекты" value={s.sfxVol} onChange={(v) => applySettings({ sfxVol: v })} onRelease={() => sfx('pick', 0.8)} display={pct(s.sfxVol)} />
-        <Slider label="Музыка" value={s.musicVol} onChange={(v) => applySettings({ musicVol: v })} display={pct(s.musicVol)} />
+      <Section title={t('Язык')}>
+        <Row label={t('Язык текстов')}>
+          <button className={`opt-toggle ${s.lang === 'ru' ? 'on' : ''}`} onClick={() => { applySettings({ lang: 'ru' }); sfx('click', 0.6); }}>Русский</button>
+          <button className={`opt-toggle ${s.lang === 'en' ? 'on' : ''}`} onClick={() => { applySettings({ lang: 'en' }); sfx('click', 0.6); }}>English</button>
+        </Row>
       </Section>
 
-      <Section title="Картинка">
-        <Slider label="Тряска экрана" value={s.shake} onChange={(v) => applySettings({ shake: v })} display={s.shake === 0 ? 'выкл' : pct(s.shake)} />
-        <Slider label="Частицы" value={s.particles} onChange={(v) => applySettings({ particles: v })} display={s.particles === 0 ? 'выкл' : pct(s.particles)} />
-        <Toggle label="Освещение" on={s.lighting} onChange={(on) => applySettings({ lighting: on })} />
-        <Toggle label="Числа урона" on={s.dmgNumbers} onChange={(on) => applySettings({ dmgNumbers: on })} />
-        <Toggle label="Счётчик FPS" on={s.fps} onChange={(on) => applySettings({ fps: on })} />
-        <Row label="Полный экран"><button className={`opt-toggle ${fs ? 'on' : ''}`} onClick={toggleFs}>{fs ? 'ВКЛ' : 'ВЫКЛ'}</button></Row>
+      <Section title={t('Звук')}>
+        <Toggle label={t('Звук')} on={!s.muted} onChange={(on) => applySettings({ muted: !on })} />
+        <Slider label={t('Эффекты')} value={s.sfxVol} onChange={(v) => applySettings({ sfxVol: v })} onRelease={() => sfx('pick', 0.8)} display={pct(s.sfxVol)} />
+        <Slider label={t('Музыка')} value={s.musicVol} onChange={(v) => applySettings({ musicVol: v })} display={pct(s.musicVol)} />
       </Section>
 
-      <Section title="Удобство">
-        <Toggle label="Подсказки E" on={s.hints} onChange={(on) => applySettings({ hints: on })} />
-        <Toggle label="Стрелка к цели" on={s.arrow} onChange={(on) => applySettings({ arrow: on })} />
+      <Section title={t('Картинка')}>
+        <Slider label={t('Тряска экрана')} value={s.shake} onChange={(v) => applySettings({ shake: v })} display={s.shake === 0 ? t('выкл') : pct(s.shake)} />
+        <Slider label={t('Частицы')} value={s.particles} onChange={(v) => applySettings({ particles: v })} display={s.particles === 0 ? t('выкл') : pct(s.particles)} />
+        <Toggle label={t('Освещение')} on={s.lighting} onChange={(on) => applySettings({ lighting: on })} />
+        <Toggle label={t('Числа урона')} on={s.dmgNumbers} onChange={(on) => applySettings({ dmgNumbers: on })} />
+        <Toggle label={t('Счётчик FPS')} on={s.fps} onChange={(on) => applySettings({ fps: on })} />
+        <Row label={t('Полный экран')}><button className={`opt-toggle ${fs ? 'on' : ''}`} onClick={toggleFs}>{fs ? t('ВКЛ') : t('ВЫКЛ')}</button></Row>
+      </Section>
+
+      <Section title={t('Удобство')}>
+        <Toggle label={t('Подсказки E')} on={s.hints} onChange={(on) => applySettings({ hints: on })} />
+        <Toggle label={t('Стрелка к цели')} on={s.arrow} onChange={(on) => applySettings({ arrow: on })} />
       </Section>
 
       <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-        <button className="px-btn alt text-[10px]" onClick={() => { resetSettings(); sfx('click'); }}>Сбросить</button>
+        <button className="px-btn alt text-[10px]" onClick={() => { resetSettings(); sfx('click'); }}>{t('Сбросить')}</button>
         <button className="px-btn text-[10px]" onClick={onBack}>{backLabel}</button>
       </div>
     </div>
@@ -411,7 +419,7 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
       <div className="text-[9px] text-slate-200">{label}</div>
       <div />
       <div className="flex justify-end">
-        <button className={`opt-toggle ${on ? 'on' : ''}`} onClick={() => { onChange(!on); sfx('click', 0.6); }}>{on ? 'ВКЛ' : 'ВЫКЛ'}</button>
+        <button className={`opt-toggle ${on ? 'on' : ''}`} onClick={() => { onChange(!on); sfx('click', 0.6); }}>{on ? t('ВКЛ') : t('ВЫКЛ')}</button>
       </div>
     </div>
   );
@@ -434,11 +442,11 @@ function Slider({ label, value, onChange, onRelease, display }: { label: string;
 
 function StatsTable({ s }: { s: Stats }) {
   const rows: [string, string][] = [
-    ['Этаж', String(s.floor)],
-    ['Убито врагов', String(s.kills)],
-    ['Монеты', String(s.coins)],
-    ['Лучшая серия', `x${s.streak}`],
-    ['Время', fmtTime(s.time)],
+    [t('Этаж'), String(s.floor)],
+    [t('Убито врагов'), String(s.kills)],
+    [t('Монеты'), String(s.coins)],
+    [t('Лучшая серия'), `x${s.streak}`],
+    [t('Время'), fmtTime(s.time)],
   ];
   return (
     <div className="space-y-2 border-2 border-slate-700 bg-black/40 p-3 text-[10px]">

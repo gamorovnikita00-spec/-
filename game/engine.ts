@@ -15,6 +15,7 @@ import { sfx, initAudio, setMusic, musicTick } from './audio';
 import { getSettings } from './settings';
 import { COMPANION_BY_ID } from './companions';
 import type { Bullet, Chest, CutScene, Enemy, Fx, FloatText, HeroDef, Particle, Pickup, Player, Prop, Turret, WeaponDrop } from './types';
+import { t as tr } from './i18n';
 
 export interface Stats { kills: number; coins: number; time: number; sparks: number; floor: number; hero: string; best: number; streak: number; killsBy: Record<string, number> }
 export interface Callbacks {
@@ -160,7 +161,7 @@ export class Game {
     this.streak = 0; this.streakT = 0; this.comboBanner = null;
     this.vacuumT = 0; this.perkDelay = -1; this.winDelay = -1; this.killFlash = 0; this.shakePow = 0;
     this.fade = 1; this.fadeDir = -1; this.pendingFloor = false;
-    this.banner = { text: `ЭТАЖ ${floor}`, sub: THEMES[lv.theme].name, t: 3 };
+    this.banner = { text: tr('ЭТАЖ {v0}', { v0: floor }), sub: tr(THEMES[lv.theme].name), t: 3 };
     if (floor === 1) {
       // starter chest near spawn so weapons are discoverable
     }
@@ -768,7 +769,7 @@ export class Game {
     const p = this.player; const d = w.def;
     if (w.cd > 0) return;
     if (d.cost > p.energy) {
-      if (!silentFail && p.clickT <= 0) { sfx('click'); p.clickT = 0.35; this.text(p.x, p.y - 16, 'НЕТ ЭНЕРГИИ', '#6ab0ff'); }
+      if (!silentFail && p.clickT <= 0) { sfx('click'); p.clickT = 0.35; this.text(p.x, p.y - 16, tr('НЕТ ЭНЕРГИИ'), '#6ab0ff'); }
       return;
     }
     p.energy -= d.cost;
@@ -1094,7 +1095,7 @@ export class Game {
     if (id === 'knight') {
       p.dual = 8;
       this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 4, r1: 30, t: 0, max: 0.4, color: '#ffc83d' });
-      this.text(p.x, p.y - 16, 'ДВОЙНОЙ ОГОНЬ!', '#ffc83d');
+      this.text(p.x, p.y - 16, tr('ДВОЙНОЙ ОГОНЬ!'), '#ffc83d');
     } else if (id === 'rogue') {
       const ax = this.axis();
       let dx = ax.x; let dy = ax.y;
@@ -1104,23 +1105,23 @@ export class Game {
       p.invuln = Math.max(p.invuln, 0.45);
       p.buff = 4;
       sfx('dash');
-      this.text(p.x, p.y - 16, 'ЯРОСТЬ!', '#7be6a0');
+      this.text(p.x, p.y - 16, tr('ЯРОСТЬ!'), '#7be6a0');
     } else if (id === 'paladin') {
       p.invuln = Math.max(p.invuln, 2.5);
       p.hp = Math.min(p.maxHp, p.hp + 1);
       this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 6, r1: 40, t: 0, max: 0.5, color: '#ffe36b' });
-      this.text(p.x, p.y - 16, 'ЩИТ!', '#ffe36b');
+      this.text(p.x, p.y - 16, tr('ЩИТ!'), '#ffe36b');
       this.pfx(p.x, p.y, 16, '#ffe36b', 70, 0.5, 2, 0, true);
     } else if (id === 'hunter') {
       p.buff = 8;
       this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 4, r1: 26, t: 0, max: 0.35, color: '#b07a4a' });
-      this.text(p.x, p.y - 16, 'АЗАРТ!', '#e8b070');
+      this.text(p.x, p.y - 16, tr('АЗАРТ!'), '#e8b070');
     } else if (id === 'berserker') {
       if (p.rageT <= 0) p.mods.dmg *= 1.6;
       p.rageT = 6;
       this.shake(3);
       this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 6, r1: 36, t: 0, max: 0.4, color: '#ff4a4a' });
-      this.text(p.x, p.y - 16, 'ЯРОСТЬ!', '#ff6a5a');
+      this.text(p.x, p.y - 16, tr('ЯРОСТЬ!'), '#ff6a5a');
     } else if (id === 'wizard') {
       sfx('nova');
       this.shake(5);
@@ -1138,7 +1139,7 @@ export class Game {
       if (p.rateT <= 0) p.mods.rate *= 1.8;
       p.rateT = 6;
       this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 4, r1: 34, t: 0, max: 0.4, color: '#7fa6ff' });
-      this.text(p.x, p.y - 16, 'РОЙ!', '#7fa6ff');
+      this.text(p.x, p.y - 16, tr('РОЙ!'), '#7fa6ff');
       this.pfx(p.x, p.y, 14, '#7fa6ff', 80, 0.5, 2, 0, true);
     } else if (id === 'thunder') {
       // молнии бьют по случайным врагам текущей комнаты
@@ -1150,7 +1151,7 @@ export class Game {
         this.damageEnemy(e, 30 * p.mods.dmg, { crit: false });
       }
       this.shake(4);
-      this.text(p.x, p.y - 16, 'ГРОЗА!', '#7fd3ff');
+      this.text(p.x, p.y - 16, tr('ГРОЗА!'), '#7fd3ff');
     } else if (id === 'aurel') {
       // остановка времени: враги рядом замедлены на 4 с, герой неуязвим 2 с
       for (const e of this.enemies) {
@@ -1159,14 +1160,14 @@ export class Game {
       }
       p.invuln = Math.max(p.invuln, 2);
       this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 6, r1: 160, t: 0, max: 0.6, color: '#ffd966' });
-      this.text(p.x, p.y - 16, 'ОСТАНОВКА!', '#ffd966');
+      this.text(p.x, p.y - 16, tr('ОСТАНОВКА!'), '#ffd966');
       this.pfx(p.x, p.y, 24, '#ffe9a0', 100, 0.6, 2, 0, true);
     } else if (id === 'engineer') {
       this.turrets.push({ x: p.x + Math.cos(p.aim) * 14, y: p.y + Math.sin(p.aim) * 14, t: 10, cd: 0.3, aim: 0 });
       const tu = this.turrets[this.turrets.length - 1];
       if (this.boxBlocked(tu.x, tu.y, 4)) { const f = this.freeNear(tu.x, tu.y); tu.x = f.x; tu.y = f.y; }
       this.fxs.push({ type: 'ring', x: tu.x, y: tu.y, r0: 2, r1: 20, t: 0, max: 0.3, color: '#52f0ff' });
-      this.text(p.x, p.y - 16, 'ТУРЕЛЬ!', '#52f0ff');
+      this.text(p.x, p.y - 16, tr('ТУРЕЛЬ!'), '#52f0ff');
     }
   }
 
@@ -1219,11 +1220,11 @@ export class Game {
   updatePrompt() {
     const t = this.interactTarget();
     if (!t) { this.prompt = null; return; }
-    if (t.kind === 'chest') this.prompt = { text: 'E — открыть сундук', x: t.x, y: t.y - 14, color: '#ffe9a0' };
-    else if (t.kind === 'portal') this.prompt = { text: 'E — войти в портал', x: t.x, y: t.y - 28, color: '#9ff' };
+    if (t.kind === 'chest') this.prompt = { text: tr('E — открыть сундук'), x: t.x, y: t.y - 14, color: '#ffe9a0' };
+    else if (t.kind === 'portal') this.prompt = { text: tr('E — войти в портал'), x: t.x, y: t.y - 28, color: '#9ff' };
     else {
       const d = (t.ref as WeaponDrop).def;
-      this.prompt = { text: `E — взять: ${d.name}`, x: t.x, y: t.y - 14, color: '#fff' };
+      this.prompt = { text: tr('E — взять: {v0}', { v0: tr(d.name) }), x: t.x, y: t.y - 14, color: '#fff' };
     }
   }
 
@@ -1291,7 +1292,7 @@ export class Game {
       inside.delay = 0.7;
       if (inside.trial) {
         inside.trialT = TRIAL_TIME;
-        this.banner = { text: 'ИСПЫТАНИЕ', sub: `Продержись ${TRIAL_TIME} секунд`, t: 2.5 };
+        this.banner = { text: tr('ИСПЫТАНИЕ'), sub: tr('Продержись {v0} секунд', { v0: TRIAL_TIME }), t: 2.5 };
       }
       this.setDoors(inside, true);
       sfx('door');
@@ -1351,8 +1352,8 @@ export class Game {
       b.spawn = 1.2;
       this.boss = b;
       this.banner = id === 'finalBoss'
-        ? { text: 'ФИНАЛЬНЫЙ БОСС', sub: `Фаза 1 · ${FINAL_PHASE_NAMES[0]}`, t: 3.5 }
-        : { text: ENEMIES[id].name.toUpperCase(), sub: 'БОСС', t: 3 };
+        ? { text: tr('ФИНАЛЬНЫЙ БОСС'), sub: tr('Фаза 1 · {v0}', { v0: tr(FINAL_PHASE_NAMES[0]) }), t: 3.5 }
+        : { text: tr(ENEMIES[id].name).toUpperCase(), sub: tr('БОСС'), t: 3 };
       return;
     }
     const f = this.floor;
@@ -1396,7 +1397,7 @@ export class Game {
     if (r.trial) {
       const n = 5 + Math.floor(Math.random() * 6); // 5–10 искр за испытание
       this.stats.sparks += n;
-      this.banner = { text: 'ИСПЫТАНИЕ ПРОЙДЕНО', sub: `+${n} 🔶`, t: 2.5 };
+      this.banner = { text: tr('ИСПЫТАНИЕ ПРОЙДЕНО'), sub: tr('+{n} 🔶', { n }), t: 2.5 };
       sfx('coin', 0.9);
     }
     // vacuum: leftover loot flies to the player from anywhere
@@ -1409,7 +1410,7 @@ export class Game {
       this.boss = null;
       this.bossBuff = true;
       this.shake(6);
-      this.banner = { text: 'ПОБЕДА!', sub: 'Выберите награду', t: 2.5 };
+      this.banner = { text: tr('ПОБЕДА!'), sub: tr('Выберите награду'), t: 2.5 };
       sfx('win');
       this.vacuumT = 5;
       // the whole floor calms down: leftover enemies in other rooms crumble away
@@ -1639,7 +1640,7 @@ export class Game {
         sfx('pick', 1);
         this.shake(1.5);
       } else if (this.streak % 5 === 0) {
-        this.text(this.player.x, this.player.y - 20, `СЕРИЯ x${this.streak}!`, '#ffb02e', 1.5);
+        this.text(this.player.x, this.player.y - 20, tr('СЕРИЯ x{v0}!', { v0: this.streak }), '#ffb02e', 1.5);
         sfx('pick', 0.8);
       }
     }
@@ -1736,7 +1737,7 @@ export class Game {
     const c = this.cut;
     if (!c || c.stage !== 'talk' || !c.lines.length) return;
     const line = c.lines[c.li];
-    if (c.chars < line.text.length) { c.chars = line.text.length; return; }
+    if (c.chars < tr(line.text).length) { c.chars = tr(line.text).length; return; }
     c.li++; c.chars = 0;
     if (c.li >= c.lines.length) this.enterCutOutro();
   }
@@ -1760,7 +1761,7 @@ export class Game {
     c.clock += dt; c.t -= dt;
     if (c.stage === 'intro' && c.t <= 0) { c.stage = 'talk'; c.t = 0; }
     if (c.stage === 'talk' && !c.lines.length) this.enterCutOutro();
-    if (c.stage === 'talk') c.chars = Math.min(c.lines[c.li].text.length, c.chars + dt * 38);
+    if (c.stage === 'talk') c.chars = Math.min(tr(c.lines[c.li].text).length, c.chars + dt * 38);
     if (c.stage === 'outro' && c.t <= 0) { this.endCut(); return; }
     // камера и полосы: наезд на середину между героем и боссом, в конце — назад к герою
     const on = c.stage !== 'outro';
