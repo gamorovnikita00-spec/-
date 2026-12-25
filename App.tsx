@@ -43,7 +43,7 @@ export default function App() {
   const metaRef = useRef(meta);
   metaRef.current = meta;
   // сколько монет и убийств уже учтено за текущий поход (чтобы ничего не посчитать дважды)
-  const runBankRef = useRef({ coins: 0, killsBy: {} as Record<string, number>, won: false });
+  const runBankRef = useRef({ coins: 0, sparks: 0, killsBy: {} as Record<string, number>, won: false });
 
   // громкость и звук из настроек применяются сразу, даже во время игры
   useEffect(() => { setSfxVolume(settings.sfxVol); }, [settings.sfxVol]);
@@ -64,8 +64,9 @@ export default function App() {
     const takeWin = won && !rb.won;
     if (takeWin) rb.won = true;
     const coins = s.coins - rb.coins;
-    rb.coins = s.coins; rb.killsBy = { ...s.killsBy };
-    setMeta((m) => bankMeta(m, { coins, killsBy, floor: s.floor, won: takeWin }));
+    const sparks = s.sparks - rb.sparks;
+    rb.coins = s.coins; rb.sparks = s.sparks; rb.killsBy = { ...s.killsBy };
+    setMeta((m) => bankMeta(m, { coins, sparks, killsBy, floor: s.floor, won: takeWin }));
   };
 
   useEffect(() => {
@@ -75,7 +76,7 @@ export default function App() {
     let cancelled = false;
     const boot = () => {
       if (cancelled) return;
-      runBankRef.current = { coins: 0, killsBy: {}, won: false };
+      runBankRef.current = { coins: 0, sparks: 0, killsBy: {}, won: false };
       setMeta((m) => countRun(m));
       const g = new Game(cv, ui, runHero(metaRef.current), {
         onDead: (s) => { bank(s, false); setDead(s); },

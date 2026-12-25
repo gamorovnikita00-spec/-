@@ -5,7 +5,7 @@ import { WEAPONS } from '../game/weapons';
 import { HERO_SPRITES, NPC_SPRITES, WEAPON_SPRITES } from '../game/spriteData';
 import {
   defaultMeta, sanitizeMeta, buyHero, buyWeapon, claimQuest, bankRun, countRun, setLoadout, runHero, QUESTS, WEAPON_PRICES, questDone, NPCS,
-  buyCosmetic, toggleCosmetic, addSparksTest, runCosmetics,
+  buyCosmetic, toggleCosmetic, runCosmetics,
 } from '../game/meta';
 
 // 1) у каждого бойца, NPC и оружия есть спрайт — иначе игра упадёт при отрисовке
@@ -95,8 +95,8 @@ if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNo
   let m = defaultMeta();
   const r0 = buyCosmetic(m, 'trail-frost');
   check('cosmetic: cannot buy without sparks', !r0.ok);
-  m = addSparksTest(m, 300).meta;
-  check('cosmetic: test top-up adds sparks only', m.sparks === 300 && m.wallet === 0 && m.gems === 0);
+  m = { ...m, sparks: 300 };
+  check('cosmetic: test sets 300 sparks, no coins/gems', m.sparks === 300 && m.wallet === 0 && m.gems === 0);
   const r1 = buyCosmetic(m, 'tracer-rainbow');
   check('cosmetic: rainbow tracer costs 200 sparks', r1.ok && r1.meta.sparks === 100 && r1.meta.cosmetics.includes('tracer-rainbow'));
   m = r1.ok ? r1.meta : m;
@@ -108,7 +108,7 @@ if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNo
   const t2 = toggleCosmetic(m, 'tracer-rainbow');
   check('cosmetic: second toggle unequips', t2.ok && t2.meta.loadout.tracer === null);
   check('cosmetic: equip unowned rejected', !toggleCosmetic(defaultMeta(), 'trail-gold').ok);
-  const eq = toggleCosmetic(addSparksTest(m, 500).meta, 'trail-gold');
+  const eq = toggleCosmetic({ ...m, sparks: m.sparks + 500 }, 'trail-gold');
   check('cosmetic: trail and tracer are separate slots', !eq.ok || eq.meta.loadout.tracer === m.loadout.tracer);
   const saved = sanitizeMeta({ sparks: 50, cosmetics: ['trail-gold', 'bogus'], loadout: { trail: 'tracer-fire', tracer: 'tracer-fire' } });
   check('sanitize: sparks kept, unowned cosmetic dropped', saved.sparks === 50 && saved.cosmetics.join() === 'trail-gold' && saved.loadout.trail === null && saved.loadout.tracer === null);
@@ -140,4 +140,10 @@ if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNo
   check('engine: no cosmetic -> no walking ghosts', plain.player.trail.length === 0);
 }
 
+// искры из испытаний банкуются в мету
+{
+  const b = bankRun(defaultMeta(), { coins: 0, sparks: 7, killsBy: {}, floor: 1, won: false });
+  check('bankRun banks run sparks', b.sparks === 7, { sparks: b.sparks });
+  check('bankRun without sparks keeps balance', bankRun(b, { coins: 0, killsBy: {}, floor: 1, won: false }).sparks === 7);
+}
 done('shop');
