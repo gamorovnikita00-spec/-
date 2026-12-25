@@ -380,4 +380,22 @@ import { done } from './stub';
   check('start floor below 1 clamps to 1', mk(0).floor === 1, { floor: mk(0).floor });
 }
 
+// ---- тоннелирование: длинный шаг не должен перескакивать тонкую стену
+{
+  const gw = new Game(cvStub(), cvStub(), HEROES[0], { onDead: noop, onWin: noop, onPerks: noop, onPause: noop });
+  gw.loadFloor(2);
+  const lv = gw.level; let found = false; let crossed = false;
+  for (let ty = 1; ty < lv.mh - 1 && !found; ty++) for (let tx = 1; tx < lv.mw - 3 && !found; tx++) {
+    const at = (x: number, y: number) => lv.blk[y * lv.mw + x];
+    // свободная клетка, стена ровно одна клетка, затем свободная (по трём строкам)
+    if (at(tx, ty) === 0 && at(tx + 1, ty) === 1 && at(tx + 2, ty) === 0 && at(tx, ty - 1) === 0 && at(tx + 2, ty - 1) === 0 && at(tx, ty + 1) === 0 && at(tx + 2, ty + 1) === 0) {
+      found = true;
+      const o = { x: tx * 16 + 8, y: ty * 16 + 8 };
+      gw.moveBox(o, 30, 0, 4); // шаг длиннее двух клеток: без дробления перескочил бы стену
+      crossed = Math.floor(o.x / 16) >= tx + 2;
+    }
+  }
+  check('long step cannot cross a 1-tile wall', found && !crossed, { found, crossed });
+}
+
 done('engine');
