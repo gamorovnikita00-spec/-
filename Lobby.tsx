@@ -6,7 +6,7 @@ import { LobbyScene, LOBBY_LABELS, type Spot } from './game/lobby';
 import { sfx } from './game/audio';
 import { COMPANIONS } from './game/companions';
 import {
-  NPCS, QUESTS, WEAPON_PRICES, buyHero, buyWeapon, buyCompanion, buyCosmetic, toggleCosmetic, addSparksTest, cosmeticList, claimQuest, questDone, setLoadout, setCompanion,
+  NPCS, QUESTS, WEAPON_PRICES, buyHero, buyWeapon, buyCompanion, buyCosmetic, toggleCosmetic, cosmeticList, claimQuest, questDone, setLoadout, setCompanion,
   type Meta, type Result, type Totals,
 } from './game/meta';
 import { Overlay, Sprite, Stat } from './ui';
@@ -148,14 +148,14 @@ function QuestsPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
   );
 }
 
-function QuestCard({ q, t, claimed, onClaim }: { q: { id: string; title: string; desc: string; goal: number; reward: number; gems?: number; progress: (t: Totals) => number }; t: Totals; claimed: boolean; onClaim: () => void }) {
+function QuestCard({ q, t, claimed, onClaim }: { q: { id: string; title: string; desc: string; goal: number; reward: number; gems?: number; sparks?: number; progress: (t: Totals) => number }; t: Totals; claimed: boolean; onClaim: () => void }) {
   const cur = Math.min(q.goal, q.progress(t));
   const done = cur >= q.goal;
   return (
     <div className="px-panel flex flex-col gap-2 p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[10px] text-yellow-100">{q.title}</div>
-        <div className="text-right text-[8px] text-orange-300">+{q.reward} 🪙{q.gems ? ` +${q.gems} 💎` : ''}</div>
+        <div className="text-right text-[8px] text-orange-300">+{q.reward} 🪙{q.gems ? ` +${q.gems} 💎` : ''}{q.sparks ? ` +${q.sparks} 🔶` : ''}</div>
       </div>
       <p className="text-[8px] leading-4 text-slate-300">{q.desc}</p>
       <div className="h-3 border-2 border-black bg-black/50">
@@ -228,11 +228,7 @@ function ShopPanel({ meta, act }: { meta: Meta; act: (r: Result) => void }) {
 
       {tab === 'cosmetics' && (
         <>
-          <p className="mb-3 text-center text-[9px] leading-5 text-fuchsia-100">Искры 🔶: {meta.sparks}. След героя и цвет пуль. Не влияет на бой.</p>
-          <div className="mb-5 text-center">
-            <button onClick={() => act(addSparksTest(meta, 300))}
-              className="border-2 border-dashed border-slate-500 px-3 py-2 text-[8px] text-slate-300 hover:brightness-110">Тест: +300 🔶 (для проверки)</button>
-          </div>
+          <p className="mb-3 text-center text-[9px] leading-5 text-fuchsia-100">Искры 🔶: {meta.sparks}. Получают только за квесты у Старейшины Орма. След героя и цвет пуль, на бой не влияют.</p>
           {(['trail', 'tracer'] as const).map((kind) => (
             <div key={kind} className="mb-5">
               <div className="mb-2 text-[10px] text-fuchsia-200">{kind === 'trail' ? 'След героя' : 'Трассер пуль'}</div>

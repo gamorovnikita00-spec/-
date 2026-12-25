@@ -5,7 +5,7 @@ import { WEAPONS } from '../game/weapons';
 import { HERO_SPRITES, NPC_SPRITES, WEAPON_SPRITES } from '../game/spriteData';
 import {
   defaultMeta, sanitizeMeta, buyHero, buyWeapon, claimQuest, bankRun, countRun, setLoadout, runHero, QUESTS, WEAPON_PRICES, questDone, NPCS,
-  buyCosmetic, toggleCosmetic, addSparksTest, runCosmetics,
+  buyCosmetic, toggleCosmetic, claimQuest, runCosmetics,
 } from '../game/meta';
 
 // 1) у каждого бойца, NPC и оружия есть спрайт — иначе игра упадёт при отрисовке
@@ -95,8 +95,11 @@ if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNo
   let m = defaultMeta();
   const r0 = buyCosmetic(m, 'trail-frost');
   check('cosmetic: cannot buy without sparks', !r0.ok);
-  m = addSparksTest(m, 300).meta;
-  check('cosmetic: test top-up adds sparks only', m.sparks === 300 && m.wallet === 0 && m.gems === 0);
+  // искры дают только квесты: награда квеста добавляет искры и не трогает монеты и кристаллы
+  const wonM = { ...m, totals: { ...m.totals, wins: 1 } };
+  const q = claimQuest(wonM, 'win');
+  check('quest gives sparks (not coins/gems beyond quest rewards)', q.ok && q.meta.sparks === 20 && q.meta.wallet === 400 && q.meta.gems === 10);
+  m = q.ok ? { ...q.meta, sparks: 300 } : m;
   const r1 = buyCosmetic(m, 'tracer-rainbow');
   check('cosmetic: rainbow tracer costs 200 sparks', r1.ok && r1.meta.sparks === 100 && r1.meta.cosmetics.includes('tracer-rainbow'));
   m = r1.ok ? r1.meta : m;
@@ -108,7 +111,7 @@ if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNo
   const t2 = toggleCosmetic(m, 'tracer-rainbow');
   check('cosmetic: second toggle unequips', t2.ok && t2.meta.loadout.tracer === null);
   check('cosmetic: equip unowned rejected', !toggleCosmetic(defaultMeta(), 'trail-gold').ok);
-  const eq = toggleCosmetic(addSparksTest(m, 500).meta, 'trail-gold');
+  const eq = toggleCosmetic({ ...m, sparks: m.sparks + 500 }, 'trail-gold');
   check('cosmetic: trail and tracer are separate slots', !eq.ok || eq.meta.loadout.tracer === m.loadout.tracer);
   const saved = sanitizeMeta({ sparks: 50, cosmetics: ['trail-gold', 'bogus'], loadout: { trail: 'tracer-fire', tracer: 'tracer-fire' } });
   check('sanitize: sparks kept, unowned cosmetic dropped', saved.sparks === 50 && saved.cosmetics.join() === 'trail-gold' && saved.loadout.trail === null && saved.loadout.tracer === null);
