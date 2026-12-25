@@ -28,7 +28,7 @@ export interface Enemy {
   contactCd: number; n: number; tx: number; ty: number; invuln: boolean; squash: number; seed: number;
   stuckT: number; steerT: number; steerA: number; jam: number;
   phase: number; // фаза финального босса (1–3)
-  pend: { x: number; y: number; t: number; kind: string }[]; // отложенные удары финального босса (метеоры, столбы)
+  pend: { x: number; y: number; t: number; max?: number; kind: string }[]; // отложенные удары финального босса (метеоры, столбы)
   // анимация ходьбы и смерти
   walkPhase: number; walkBlend: number; bobY: number; dying: number; bornT: number;
 }

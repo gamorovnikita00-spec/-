@@ -4,7 +4,7 @@ import { ENEMIES, SPAWNABLE } from './enemies';
 import { WEAPON_BY_ID, mkWeapon, rollWeapon, type WeaponDef, type WeaponInst } from './weapons';
 import { HEROES, PERKS, WEAPON_BUFFS, type Perk } from './heroes';
 import { COSMETIC_BY_ID } from './cosmetics';
-import { runAI } from './ai';
+import { runAI, FINAL_PHASE_NAMES } from './ai';
 import { drawGame } from './render';
 import { sfx, initAudio, setMusic, musicTick } from './audio';
 import { getSettings } from './settings';
@@ -1290,7 +1290,9 @@ export class Game {
       const b = this.spawnEnemy(id, (r.x + r.w / 2) * T, (r.y + r.h / 2 - 3) * T, r.id);
       b.spawn = 1.2;
       this.boss = b;
-      this.banner = { text: ENEMIES[id].name.toUpperCase(), sub: 'БОСС', t: 3 };
+      this.banner = id === 'finalBoss'
+        ? { text: 'ФИНАЛЬНЫЙ БОСС', sub: `Фаза 1 · ${FINAL_PHASE_NAMES[0]}`, t: 3.5 }
+        : { text: ENEMIES[id].name.toUpperCase(), sub: 'БОСС', t: 3 };
       return;
     }
     const f = this.floor;

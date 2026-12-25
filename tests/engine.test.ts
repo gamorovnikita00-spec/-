@@ -305,12 +305,16 @@ import { done } from './stub';
   check('floor 6 boss is the final boss', fb && fb.def.id === 'finalBoss', { id: fb && fb.def.id });
   fb.spawn = 0; tick(30);
   check('starts in phase 1', fb.phase === 1 && fb.st !== 'phase');
+  check('spawn banner says FINAL BOSS with phase 1 name', g.banner?.text === 'ФИНАЛЬНЫЙ БОСС' && g.banner?.sub.includes('Пепельный страж'), { banner: g.banner });
   fb.hp = fb.maxHp * 0.6; tick(2);
   check('below 66% -> phase 2 with a pause', fb.phase === 2 && fb.st === 'phase' && fb.invuln === true, { phase: fb.phase, st: fb.st });
+  check('phase 2 banner shows its name', g.banner?.text === 'ОГНЕННЫЙ ПРИЛИВ', { banner: g.banner });
   tick(120);
   check('pause ends, boss attacks again', fb.st !== 'phase' && fb.invuln === false, { st: fb.st });
   fb.hp = fb.maxHp * 0.2; tick(2);
   check('below 33% -> phase 3', fb.phase === 3 && fb.st === 'phase');
+  check('phase 3 banner shows its name', g.banner?.text === 'ПОСЛЕДНЕЕ ПЛАМЯ', { banner: g.banner });
+  check('meteor marks remember their fall time', fb.pend.every((m) => m.kind !== 'meteor' || (m.max ?? 0) > 0));
 }
 
 // 10) огненное кольцо: жжёт, только если игрок стоит в его полосе
