@@ -15,6 +15,7 @@ import type { HeroDef } from './game/types';
 import { WHEEL_PRIZES, wheelReadyIn, formatWait } from './game/wheel';
 import { openChest, spinWheel } from './game/meta';
 import { Overlay, Snow, Sprite, Stat } from './ui';
+import { AdminPanel } from './game/AdminPanel';
 import { CoinIcon, SparkIcon } from './game/icons';
 import type { WheelPrize } from './game/wheel';
 
@@ -98,6 +99,7 @@ export function LobbyScreen({ meta, setMeta, onStart, onMenu, startFloor, maxFlo
       {/* сцена сама подгоняет размер канваса под окно и масштаб пикселей, как в подземелье */}
       <canvas ref={cvRef} className="pixelated absolute left-0 top-0" />
       <Snow />
+      <AdminPanel meta={meta} setMeta={setMeta} />
       {/* подсказка и подписи: HTML, размер в экранных пикселях, а не в пикселях мира */}
       <div ref={promptRef} className="pointer-events-none absolute left-0 top-0 hidden whitespace-nowrap border-2 border-[#ffc83d] bg-[#14172a] px-2 py-1 text-[9px] text-[#fff7c2]" style={{ fontFamily: '"Press Start 2P", monospace' }} />
       {LOBBY_LABELS.map((l, i) => (
