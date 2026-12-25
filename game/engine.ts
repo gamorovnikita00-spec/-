@@ -117,7 +117,7 @@ export class Game {
       aim: 0, face: 1, walkT: 0, moving: false, invuln: 0, armorT: 0, armorTick: 0, flash: 0,
       walkPhase: 0, walkBlend: 0, idleT: 0, turnT: 0, stepParity: 0,
       bobY: 0, scaleX: 1, scaleY: 1, animFrame: 0, squashT: 0, hurtT: 0, trail: [], deathT: 0,
-      skillCd: 0, rageT: 0, dual: 0, buff: 0, dash: null, charge: 0, spin: 0, swing: null, kick: 0, coins: 0, queue: [],
+      skillCd: 0, rageT: 0, rateT: 0, dual: 0, buff: 0, dash: null, charge: 0, spin: 0, swing: null, kick: 0, coins: 0, queue: [],
       mods: { dmg: 1, rate: 1, crit: 0, speed: 1, pierce: 0, vamp: 0, magnet: 1, armorRegen: 1, bounce: 0, slow: 0, burn: 0, homing: 0, blast: 0, wdmg: 1 }, clickT: 0,
     };
   }
@@ -683,6 +683,7 @@ export class Game {
     p.dual = Math.max(0, p.dual - dt);
     p.buff = Math.max(0, p.buff - dt);
     if (p.rageT > 0) { p.rageT -= dt; if (p.rageT <= 0) { p.rageT = 0; p.mods.dmg /= 1.6; } }
+    if (p.rateT > 0) { p.rateT -= dt; if (p.rateT <= 0) { p.rateT = 0; p.mods.rate /= 1.8; } }
     p.clickT = Math.max(0, p.clickT - dt);
 
     if (p.dash) {
@@ -1133,6 +1134,33 @@ export class Game {
       }
       this.bullets = this.bullets.filter((b) => b.friendly || Math.hypot(b.x - p.x, b.y - p.y) > 115);
       p.invuln = Math.max(p.invuln, 0.3);
+    } else if (id === 'raven') {
+      if (p.rateT <= 0) p.mods.rate *= 1.8;
+      p.rateT = 6;
+      this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 4, r1: 34, t: 0, max: 0.4, color: '#7fa6ff' });
+      this.text(p.x, p.y - 16, 'РОЙ!', '#7fa6ff');
+      this.pfx(p.x, p.y, 14, '#7fa6ff', 80, 0.5, 2, 0, true);
+    } else if (id === 'thunder') {
+      // молнии бьют по случайным врагам текущей комнаты
+      const live = this.enemies.filter((e) => !e.dead && e.spawn <= 0 && this.curRoom && e.room === this.curRoom.id);
+      for (let i = live.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [live[i], live[j]] = [live[j], live[i]]; }
+      for (const e of live.slice(0, 5)) {
+        this.fxs.push({ type: 'ring', x: e.x, y: e.y, r0: 2, r1: 18, t: 0, max: 0.3, color: '#7fd3ff' });
+        this.pfx(e.x, e.y - 4, 10, '#bfe9ff', 90, 0.35, 2, 0, true);
+        this.damageEnemy(e, 30 * p.mods.dmg, { crit: false });
+      }
+      this.shake(4);
+      this.text(p.x, p.y - 16, 'ГРОЗА!', '#7fd3ff');
+    } else if (id === 'aurel') {
+      // остановка времени: враги рядом замедлены на 4 с, герой неуязвим 2 с
+      for (const e of this.enemies) {
+        if (e.dead || e.spawn > 0) continue;
+        if (Math.hypot(e.x - p.x, e.y - p.y) < 160) e.slow = Math.max(e.slow, 4);
+      }
+      p.invuln = Math.max(p.invuln, 2);
+      this.fxs.push({ type: 'ring', x: p.x, y: p.y, r0: 6, r1: 160, t: 0, max: 0.6, color: '#ffd966' });
+      this.text(p.x, p.y - 16, 'ОСТАНОВКА!', '#ffd966');
+      this.pfx(p.x, p.y, 24, '#ffe9a0', 100, 0.6, 2, 0, true);
     } else if (id === 'engineer') {
       this.turrets.push({ x: p.x + Math.cos(p.aim) * 14, y: p.y + Math.sin(p.aim) * 14, t: 10, cd: 0.3, aim: 0 });
       const tu = this.turrets[this.turrets.length - 1];

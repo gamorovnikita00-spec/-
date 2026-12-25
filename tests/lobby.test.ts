@@ -109,4 +109,16 @@ for (let tier = 0; tier <= 2; tier++) for (let f = 1; f <= 8; f++) for (let i = 
 }
 check('chests never drop shop-only weapons', leaked.size === 0, [...leaked]);
 
+
+// сундуки и колесо фортуны: есть на карте, стоят на полу и не внутри мебели
+{
+  const ids = LOBBY_SPOTS.map((s) => s.id);
+  check('lobby has chest and wheel spots', ids.includes('chest') && ids.includes('wheel'), { ids });
+  for (const id of ['chest', 'wheel'] as const) {
+    const s = LOBBY_SPOTS.find((x) => x.id === id)!;
+    check(`${id} spot is standable`, canStand(s.x, s.y), { x: s.x, y: s.y });
+    check(`${id} spot is inside the room`, s.x >= LOBBY_BOUNDS.x0 && s.x <= LOBBY_BOUNDS.x1 && s.y >= LOBBY_BOUNDS.y0 && s.y <= LOBBY_BOUNDS.y1);
+    check(`${id} spot is reachable (near prompt triggers)`, nearSpot(s.x, s.y)?.id === id, { near: nearSpot(s.x, s.y)?.id });
+  }
+}
 done('lobby');

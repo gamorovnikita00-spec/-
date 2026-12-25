@@ -14,8 +14,11 @@ for (const n of NPCS) check(`npc sprite exists: ${n.id}`, !!NPC_SPRITES[n.id]);
 const missing = WEAPONS.filter((w) => !WEAPON_SPRITES[w.id]).map((w) => w.id);
 check('every weapon has a sprite', missing.length === 0, { missing });
 
-// 2) новые бойцы платные, первые четыре бесплатны; оружие из магазина есть в игре
-check('4 free heroes, 3 paid', HEROES.filter((h) => !h.price).length === 4 && HEROES.filter((h) => h.price).length === 3);
+// 2) один стартовый боец бесплатный, два в магазине за 🪙, остальные — только из сундуков; оружие из магазина есть в игре
+check('1 free hero (knight)', HEROES.filter((h) => h.source === 'free').map((h) => h.id).join() === 'knight');
+check('2 shop heroes for coins', HEROES.filter((h) => h.source === 'shop').length === 2);
+check('every hero has a rarity and a source', HEROES.every((h) => ['common', 'rare', 'epic', 'mythic', 'legendary'].includes(h.rarity) && ['free', 'shop', 'chest'].includes(h.source)));
+check('a free hero is owned from the start', defaultMeta().heroes.join() === 'knight');
 const shopIds = Object.keys(WEAPON_PRICES);
 check('every shop weapon exists in WEAPONS', shopIds.every((id) => WEAPONS.some((w) => w.id === id)));
 check('new weapons are in the drop pool (rarity set)', WEAPONS.filter((w) => shopIds.includes(w.id)).every((w) => w.rarity >= 0 && w.rarity <= 4));
@@ -27,7 +30,8 @@ check('buy paladin with enough coins', h.ok && h.meta.wallet === 700 && h.meta.h
 if (h.ok) {
   check('cannot buy the same hero twice', !buyHero(h.meta, 'paladin').ok);
 }
-check('cannot buy hero without coins', !buyHero({ ...m, wallet: 10 }, 'berserker').ok);
+check('cannot buy hero without coins', !buyHero({ ...m, wallet: 10 }, 'hunter').ok);
+check('chest-only hero cannot be bought in the shop', !buyHero({ ...m, wallet: 99999 }, 'berserker').ok);
 const w = buyWeapon(m, 'lavahammer');
 check('buy lavahammer (700)', w.ok && w.meta.wallet === 300 && w.meta.weapons.includes('lavahammer'));
 check('cannot buy weapon without coins', !buyWeapon({ ...m, wallet: 699 }, 'lavahammer').ok);
@@ -64,7 +68,7 @@ check('sanitize drops junk', s.wallet === 0 && !s.heroes.includes('nope') && s.w
 
 // 8) новые навыки работают в живой игре и не ломают кадр
 const noopCb = { onDead: noop, onWin: noop, onPerks: noop, onPause: noop };
-for (const id of ['paladin', 'hunter', 'berserker']) {
+for (const id of ['paladin', 'hunter', 'berserker', 'raven', 'thunder', 'aurel']) {
   const hd = HEROES.find((x) => x.id === id)!;
   const g: any = new Game(cvStub(), cvStub(), hd, noopCb);
   g.loadFloor(1);
@@ -73,6 +77,8 @@ for (const id of ['paladin', 'hunter', 'berserker']) {
   g.useSkill();
   if (id === 'paladin') check('paladin skill grants invulnerability', g.player.invuln >= 2.4);
   if (id === 'hunter') check('hunter skill gives damage/crit buff', g.player.buff > 7);
+  if (id === 'raven') check('raven skill raises fire rate for 6s', g.player.rateT > 5 && g.player.mods.rate > 1, { rate: g.player.mods.rate, rateT: g.player.rateT });
+  if (id === 'aurel') check('aurel skill grants 2s invulnerability', g.player.invuln >= 1.9);
   if (id === 'berserker') {
     check('berserker skill x1.6 damage', Math.abs(g.player.mods.dmg / dmg0 - 1.6) < 1e-9);
     g.player.skillCd = 0; g.useSkill();
@@ -145,5 +151,49 @@ if (en) { gg.killEnemy(en, true); check('killsBy counts by enemy id', gg.statsNo
   const b = bankRun(defaultMeta(), { coins: 0, sparks: 7, killsBy: {}, floor: 1, won: false });
   check('bankRun banks run sparks', b.sparks === 7, { sparks: b.sparks });
   check('bankRun without sparks keeps balance', bankRun(b, { coins: 0, killsBy: {}, floor: 1, won: false }).sparks === 7);
+}
+
+// 9) сундуки и колесо: редкости, повторы, цены, кулдаун колеса
+import { RARITIES, CHEST_POOL, CHEST_PRICE, rollChestHero } from '../game/rarity';
+import { WHEEL_PRIZES, WHEEL_COOLDOWN_MS, wheelReadyIn, rollWheel } from '../game/wheel';
+import { openChest, spinWheel } from '../game/meta';
+{
+  for (const r of RARITIES) check(`rarity ${r.id} has at least one chest hero`, CHEST_POOL.some((h) => h.rarity === r.id));
+  check('rarity weights sum to 100', RARITIES.reduce((s, r) => s + r.weight, 0) === 100);
+  check('chest pool has no free hero', CHEST_POOL.every((h) => h.source !== 'free'));
+  check('wheel weights sum to 100', WHEEL_PRIZES.reduce((s, p) => s + p.weight, 0) === 100);
+  // rnd = 0 — первая редкость (обычная), первый боец в ней
+  check('rollChestHero with rnd 0 gives a common hero', rollChestHero(CHEST_POOL, () => 0)?.rarity === 'common');
+  // rnd почти 1 — последняя редкость (легендарная)
+  check('rollChestHero with rnd ~1 gives a legendary hero', rollChestHero(CHEST_POOL, () => 0.9999)?.rarity === 'legendary');
+
+  const rich = { ...defaultMeta(), wallet: 1000 };
+  check('chest costs CHEST_PRICE coins', CHEST_PRICE === 300);
+  const poor = openChest({ ...defaultMeta(), wallet: CHEST_PRICE - 1 });
+  check('chest refuses without enough coins', !poor.ok);
+  // сундук с новым бойцом: монеты списаны, боец добавлен
+  const first = openChest(rich, () => 0);
+  check('chest adds a new hero and charges the price', first.ok && first.meta.wallet === 1000 - CHEST_PRICE && first.meta.heroes.includes(first.drop.heroId) && first.drop.refund === 0);
+  if (first.ok) {
+    // тот же боец второй раз: возврат монет по редкости
+    const again = openChest({ ...first.meta, wallet: 1000 }, () => 0);
+    check('duplicate hero refunds coins by rarity', again.ok && again.drop.refund === RARITIES[0].dupe && again.meta.wallet === 1000 - CHEST_PRICE + RARITIES[0].dupe, { drop: again.ok && again.drop });
+    check('duplicate does not add a second copy', again.ok && again.meta.heroes.filter((x) => x === first.drop.heroId).length === 1);
+  }
+  // колесо: первый раз сразу, потом час ожидания
+  const t0 = 1_000_000_000_000;
+  const s1 = spinWheel({ ...defaultMeta(), wallet: 0 }, t0, () => 0);
+  check('first wheel spin is free', s1.ok && s1.coins === WHEEL_PRIZES[0].coins && s1.meta.wallet === WHEEL_PRIZES[0].coins && s1.meta.wheelAt === t0);
+  if (s1.ok) {
+    const early = spinWheel(s1.meta, t0 + WHEEL_COOLDOWN_MS - 1000, () => 0);
+    check('wheel is locked for an hour', !early.ok);
+    const later = spinWheel(s1.meta, t0 + WHEEL_COOLDOWN_MS, () => 0);
+    check('wheel is free again after an hour', later.ok);
+  }
+  check('wheelReadyIn is 0 for a never-spun wheel', wheelReadyIn(0, t0) === 0);
+  check('rollWheel index stays in range', [0, 0.5, 0.9999].every((x) => rollWheel(() => x) < WHEEL_PRIZES.length));
+  // старые сохранения без wheelAt не ломаются
+  const old = sanitizeMeta({ wallet: 5 });
+  check('old saves get wheelAt = 0', old.wheelAt === 0 && old.wallet === 5);
 }
 done('shop');

@@ -38,6 +38,8 @@ export const LOBBY_SOLIDS: Box[] = [
   { x: 353, y: 220, w: 14, h: 8 },  // бродяга у стены
   { x: 394, y: 94, w: 14, h: 8 },   // стражник у портала
   { x: 143, y: 164, w: 14, h: 8 },  // маг у стеллажа
+  { x: 228, y: 100, w: 18, h: 10 }, // сундук с бойцами
+  { x: 322, y: 196, w: 16, h: 8 },  // подставка колеса фортуны
 ];
 
 // Границы, по которым можно ходить (внутри стен)
@@ -56,14 +58,18 @@ export const LOBBY_NPCS: { key: string; x: number; y: number; flip: boolean; pha
 export const LOBBY_LABELS = [
   { text: 'ПОРТАЛ', x: 452, y: 58, color: '#e0c0ff' },
   { text: 'ЛАВКА', x: 96, y: 61, color: '#ffc83d' },
+  { text: 'СУНДУКИ', x: 237, y: 94, color: '#ffc83d' },
+  { text: 'КОЛЕСО', x: 330, y: 184, color: '#e0a0ff' },
 ];
 
-export interface Spot { id: 'merchant' | 'elder' | 'smith' | 'portal'; x: number; y: number; r: number; prompt: string }
+export interface Spot { id: 'merchant' | 'elder' | 'smith' | 'portal' | 'chest' | 'wheel'; x: number; y: number; r: number; prompt: string }
 export const LOBBY_SPOTS: Spot[] = [
   { id: 'merchant', x: 96, y: 118, r: 30, prompt: 'E — торговля' },
   { id: 'elder', x: 100, y: 176, r: 30, prompt: 'E — квесты' },
   { id: 'smith', x: 420, y: 178, r: 30, prompt: 'E — снаряжение' },
   { id: 'portal', x: 452, y: 98, r: 34, prompt: 'E — в поход' },
+  { id: 'chest', x: 237, y: 116, r: 26, prompt: 'E — сундуки' },
+  { id: 'wheel', x: 330, y: 214, r: 26, prompt: 'E — колесо' },
 ];
 
 // Герой занимает прямоугольник 8×6 вокруг точки ног
@@ -99,7 +105,7 @@ const PORTAL = { x: 452, y: 98 };
 const CRYSTALS: [number, number, string][] = [[474, 170, '#5ef2ff'], [484, 166, '#ff6ad5'], [478, 152, '#ff6ad5'], [488, 176, '#5ef2ff']];
 const SPARK_COLORS = ['#ffe36b', '#ff6ad5', '#5ef2ff', '#b66cff', '#ffffff'];
 // высота подсказки над каждым объектом
-const PROMPT_Y: Record<Spot['id'], number> = { merchant: 136, elder: 150, smith: 150, portal: 112 };
+const PROMPT_Y: Record<Spot['id'], number> = { merchant: 136, elder: 150, smith: 150, portal: 112, chest: 130, wheel: 228 };
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -131,7 +137,7 @@ export class LobbyScene {
   // походка: фаза шагов, сила покачивания, сжатие на шаге
   walkPhase = 0; walkBlend = 0; idleT = 0; stepParity = 0; squashT = 0;
   // подпрыгивание жителей при разговоре
-  hop: Record<Spot['id'], number> = { merchant: 0, elder: 0, smith: 0, portal: 0 };
+  hop: Record<Spot['id'], number> = { merchant: 0, elder: 0, smith: 0, portal: 0, chest: 0, wheel: 0 };
   portalT = -1; // отсчёт перед входом в поход (-1 — не идёт)
   private parts: Part[] = [];
   private mouseW: { x: number; y: number } | null = null;
@@ -619,6 +625,27 @@ export class LobbyScene {
     c.beginPath(); c.ellipse(420, 190, 14 + sp * 2, 5 + sp, 0, 0, Math.PI * 2); c.stroke(); c.restore();
     this.glow(420, 178, 18, '255,200,90', 0.12 + 0.06 * sp);
     this.sprite('n_smith', 420, 184 + Math.sin(t * 2 + 2) * 0.5 - sHop, true);
+
+    // сундук с бойцами: тёплое свечение, крышка, замок
+    const cgl = 0.5 + 0.5 * Math.sin(t * 3);
+    this.glow(237, 106, 16, '255,200,90', 0.1 + 0.08 * cgl);
+    this.R(228, 104, 18, 8, '#6b3f1d'); this.R(228, 104, 18, 1, '#9a6230');
+    this.R(228, 100, 18, 4, '#7a4a22'); this.R(228, 100, 18, 1, '#a86a32');
+    this.R(236, 103, 2, 3, '#ffc83d');
+
+    // колесо фортуны: медленно крутится, приглушённые сегменты, указатель сверху
+    const wx = 330; const wy = 190; const wr = 11; const wa = t * 0.5;
+    this.glow(wx, wy, 18, '182,108,255', 0.1);
+    c.save(); c.translate(wx, wy);
+    const segs = ['#6e2b4a', '#7a5a22', '#24606a', '#4a2a72', '#2e5a2e', '#6a2a2a', '#2a4a7a', '#8a8a92'];
+    for (let i = 0; i < segs.length; i++) {
+      c.fillStyle = segs[i]; c.beginPath(); c.moveTo(0, 0);
+      c.arc(0, 0, wr, wa + i * Math.PI / 4, wa + (i + 1) * Math.PI / 4); c.closePath(); c.fill();
+    }
+    c.strokeStyle = '#1a1420'; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, wr, 0, Math.PI * 2); c.stroke();
+    c.restore();
+    c.fillStyle = '#ffe36b'; c.beginPath(); c.moveTo(wx - 3, wy - wr - 1); c.lineTo(wx + 3, wy - wr - 1); c.lineTo(wx, wy - wr + 3); c.closePath(); c.fill();
+    this.R(wx - 1, wy + wr, 2, 6, '#3a2a18'); this.R(wx - 6, wy + wr + 5, 12, 2, '#2a2018');
 
     // герой: походка — покачивание, сжатие на шаге, дыхание в покое
     const b = this.walkBlend;
