@@ -3,3 +3,6 @@ dist
 dist-ssr
 *.local
 .DS_Store
+
+# Android-проект Capacitor генерируется на компьютере, в Git не нужен
+android/
