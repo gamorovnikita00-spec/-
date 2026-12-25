@@ -1226,7 +1226,7 @@ export class Game {
     const inside = this.roomAt(p.x, p.y, 10);
     if (inside && !inside.visited) inside.visited = true;
     this.curRoom = this.nearRoom(p.x, p.y);
-    if (inside && inside.state === 'idle' && (inside.type === 'combat' || inside.type === 'boss')) {
+    if (inside && inside.state === 'idle' && (inside.type === 'combat' || inside.type === 'boss' || inside.type === 'trial')) {
       inside.state = 'active';
       inside.delay = 0.7;
       if (inside.trial) {

@@ -331,24 +331,29 @@ import { done } from './stub';
   g.fireRings = [];
 }
 
-// ---- испытания: комната с таймером выживания, награда искрами
+// ---- испытания: отдельная комната с таймером выживания, награда искрами
 {
   const gt = new Game(cvStub(), cvStub(), HEROES[0], { onDead: noop, onWin: noop, onPerks: noop, onPause: noop });
-  let trialFloors = 0, badTrial = 0;
+  let trialFloors = 0, badTrial = 0, noDoor = 0;
   for (let f = 1; f <= 6; f++) {
     for (let k = 0; k < 6; k++) {
       gt.loadFloor(f);
-      const trials = gt.level.rooms.filter((r) => r.trial);
+      const trials = gt.level.rooms.filter((r) => r.type === 'trial');
       if (trials.length) trialFloors++;
-      for (const r of trials) if (r.type !== 'combat' || r.id === 0) badTrial++;
+      for (const r of trials) {
+        if (!r.trial || r.waves < 100 || r.id === 0) badTrial++;
+        if (r.doors.length === 0) noDoor++;
+      }
     }
   }
-  check('trial rooms are only ordinary combat rooms (never start/boss/treasure)', badTrial === 0, { badTrial });
+  check('trial rooms are separate trial-type rooms (never start/boss/treasure)', badTrial === 0, { badTrial });
+  check('trial rooms have doors (reachable)', noDoor === 0, { noDoor });
   check('trial rooms appear on some floors but not all', trialFloors > 0 && trialFloors < 36, { trialFloors });
 
-  gt.loadFloor(1); gt.state = 'playing'; gt.perkDelay = -1;
-  const tr = gt.level.rooms.find((r) => r.id !== 0 && r.type === 'combat')!;
-  tr.trial = true; tr.waves = 999;
+  let tr: any = null;
+  for (let k = 0; k < 200 && !tr; k++) { gt.loadFloor(1); tr = gt.level.rooms.find((r) => r.type === 'trial') ?? null; }
+  if (!tr) { check('found a trial room on floor 1 for the timer test', false); } else {
+  gt.state = 'playing'; gt.perkDelay = -1;
   const sp0 = gt.stats.sparks;
   gt.player.x = (tr.x + tr.w / 2) * 16; gt.player.y = (tr.y + tr.h / 2) * 16;
   gt.enemies = gt.enemies.filter((e) => e.room !== tr.id);
@@ -359,6 +364,7 @@ import { done } from './stub';
   const gain = gt.stats.sparks - sp0;
   check('trial pays 5-10 sparks', gain >= 5 && gain <= 10, { gain });
   check('statsNow exposes sparks', gt.statsNow().sparks === gt.stats.sparks);
+  }
 }
 
 done('engine');

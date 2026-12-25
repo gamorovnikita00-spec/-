@@ -959,11 +959,12 @@ function drawMinimap(g: Game, c: CanvasRenderingContext2D, w: number, S: number)
     const cur = g.curRoom === r;
     c.fillStyle = r.visited ? (r.state === 'active' ? '#8a2a2a' : cur ? '#5a6290' : '#3a4062') : '#1e2236';
     c.fillRect(x, y, r.w * sc, r.h * sc);
-    c.strokeStyle = cur ? '#ffd23f' : r.type === 'boss' ? '#e0463f' : r.type === 'treasure' ? '#ffb02e' : '#6a7298';
+    c.strokeStyle = cur ? '#ffd23f' : r.type === 'boss' ? '#e0463f' : r.type === 'treasure' ? '#ffb02e' : r.type === 'trial' ? '#7ad7c4' : '#6a7298';
     c.lineWidth = Math.max(1, S * 0.5);
     c.strokeRect(x, y, r.w * sc, r.h * sc);
     if (r.type === 'boss') { c.fillStyle = '#e0463f'; c.fillRect(x + r.w * sc / 2 - S, y + r.h * sc / 2 - S, 2 * S, 2 * S); }
     if (r.type === 'treasure') { c.fillStyle = '#ffb02e'; c.fillRect(x + r.w * sc / 2 - S, y + r.h * sc / 2 - S, 2 * S, 2 * S); }
+    if (r.type === 'trial') { c.fillStyle = '#7ad7c4'; c.fillRect(x + r.w * sc / 2 - S, y + r.h * sc / 2 - S, 2 * S, 2 * S); }
   }
   if (Math.floor(g.time * 3) % 2 === 0) {
     c.fillStyle = '#7bf0a0';

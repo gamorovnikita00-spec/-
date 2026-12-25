@@ -3,7 +3,7 @@ export const GH = 4;
 export const CW = 36;
 export const CH = 30;
 
-export type RoomType = 'start' | 'combat' | 'treasure' | 'boss';
+export type RoomType = 'start' | 'combat' | 'treasure' | 'boss' | 'trial';
 
 export interface Door {
   tiles: { x: number; y: number }[];
@@ -80,12 +80,26 @@ export function generateLevel(floor: number): Level {
   const leaves = cells.map((_, i) => i).filter((i) => i !== 0 && i !== boss && !hasChild[i]);
   const others = cells.map((_, i) => i).filter((i) => i !== 0 && i !== boss);
   const treasure = leaves.length ? leaves[rnd(0, leaves.length - 1)] : others[rnd(0, others.length - 1)];
-  // испытание: на половине этажей одна боевая комната (не старт, не босс, не сокровищница)
-  const trialCand = cells.map((_, i) => i).filter((i) => i !== 0 && i !== boss && i !== treasure);
-  const trial = Math.random() < 0.5 && trialCand.length ? trialCand[rnd(0, trialCand.length - 1)] : -1;
+  // отдельная комната испытания: на половине этажей пристыковываем лист к свободной клетке (не к боссу)
+  let trialCell: { gx: number; gy: number; parent: number } | null = null;
+  if (Math.random() < 0.5) {
+    const opts: { gx: number; gy: number; parent: number }[] = [];
+    for (let pi = 0; pi < cells.length; pi++) {
+      if (pi === boss) continue;
+      const p = cells[pi];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = p.gx + dx; const ny = p.gy + dy;
+        if (nx < 0 || ny < 0 || nx >= GW || ny >= GH || occ.has(key(nx, ny))) continue;
+        opts.push({ gx: nx, gy: ny, parent: pi });
+      }
+    }
+    if (opts.length) trialCell = opts[rnd(0, opts.length - 1)];
+  }
+  if (trialCell) { cells.push(trialCell); occ.set(key(trialCell.gx, trialCell.gy), cells.length - 1); }
+  const trial = trialCell ? cells.length - 1 : -1;
 
   const rooms: Room[] = cells.map((c, i) => {
-    const type: RoomType = i === 0 ? 'start' : i === boss ? 'boss' : i === treasure ? 'treasure' : 'combat';
+    const type: RoomType = i === 0 ? 'start' : i === boss ? 'boss' : i === trial ? 'trial' : i === treasure ? 'treasure' : 'combat';
     let w: number, h: number;
     if (type === 'start') { w = 16; h = 12; }
     else if (type === 'boss') { w = 28; h = 18; }
@@ -94,9 +108,9 @@ export function generateLevel(floor: number): Level {
     const ccx = c.gx * CW + CW / 2;
     const ccy = c.gy * CH + CH / 2;
     return {
-      id: i, type, x: ccx - w / 2, y: ccy - h / 2, w, h, state: type === 'combat' || type === 'boss' ? 'idle' : 'cleared',
-      wave: 0, waves: type === 'boss' ? 1 : i === trial ? 999 : 2 + (floor >= 3 ? 1 : 0), visited: false, doors: [], gx: c.gx, gy: c.gy, parent: c.parent, delay: 0, emptyT: 0,
-      trial: i === trial, trialT: 0,
+      id: i, type, x: ccx - w / 2, y: ccy - h / 2, w, h, state: type === 'combat' || type === 'boss' || type === 'trial' ? 'idle' : 'cleared',
+      wave: 0, waves: type === 'boss' ? 1 : type === 'trial' ? 999 : 2 + (floor >= 3 ? 1 : 0), visited: false, doors: [], gx: c.gx, gy: c.gy, parent: c.parent, delay: 0, emptyT: 0,
+      trial: type === 'trial', trialT: 0,
     };
   });
 
@@ -167,7 +181,7 @@ export function generateLevel(floor: number): Level {
     tiles[y * mw + x] = 3;
   };
   for (const r of rooms) {
-    if (r.type === 'combat') {
+    if (r.type === 'combat' || r.type === 'trial') {
       const n = rnd(4, 9);
       for (let i = 0; i < n * 3 && props.length < 400; i++) {
         const k = Math.random();
