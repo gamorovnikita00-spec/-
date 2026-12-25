@@ -2,6 +2,7 @@ import type { Game } from './engine';
 import type { Enemy } from './types';
 import { T } from './sprites';
 import { sfx } from './audio';
+import { t } from './i18n';
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const TAU = Math.PI * 2;
@@ -414,7 +415,7 @@ function bossFinal(g: Game, e: Enemy, dt: number, dist: number, sp: number) {
   if (phase !== e.phase && e.st !== 'phase') {
     e.phase = phase; e.st = 'phase'; e.mx = 0; e.my = 0;
     if (e.shownPhase === undefined) e.shownPhase = phase - 1;
-    g.banner = { text: FINAL_PHASE_NAMES[phase - 1].toUpperCase(), sub: `Фаза ${phase} из 3`, t: 2.6 };
+    g.banner = { text: t(FINAL_PHASE_NAMES[phase - 1]).toUpperCase(), sub: t('Фаза {n} из 3', { n: phase }), t: 2.6 };
     finalGuards(g, e, phase === 3 ? 3 : 2);
     g.startPhaseCut(e, phase); // кат-сцена с диалогом; ИИ босса ждёт её окончания
   }

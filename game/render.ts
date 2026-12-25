@@ -6,6 +6,7 @@ import type { Bullet, Enemy } from './types';
 import { muted } from './audio';
 import { drawSnow } from './snow';
 import { getSettings } from './settings';
+import { t as tr } from './i18n';
 
 const fpsAcc = { t: 0, n: 0, v: 0 };
 
@@ -864,13 +865,13 @@ function drawUI(g: Game, camX: number, camY: number) {
   c.fillStyle = '#ffd23f'; c.fillRect(bx, by + 1, 4 * S, 4 * S);
   c.fillStyle = '#7a5a10'; c.fillRect(bx + S, by + 2 * S, 2 * S, 2 * S);
   txt(c, String(p.coins), bx + 7 * S, by + 2.5 * S, fs, '#ffe9a0');
-  txt(c, `Этаж ${g.floor}`, bx + 30 * S, by + 2.5 * S, fs, '#cfd6e6');
+  txt(c, tr('Этаж {v0}', { v0: g.floor }), bx + 30 * S, by + 2.5 * S, fs, '#cfd6e6');
   // kill streak with coin multiplier
   if (g.streak >= 2) {
     const mult = g.comboMult();
     const hot = g.streakT < 0.8;
     const pulse = 1 + Math.sin(g.time * (hot ? 22 : 10)) * (hot ? 0.14 : 0.06);
-    const label = mult > 1 ? `СЕРИЯ x${g.streak} · МОНЕТЫ x${mult}` : `СЕРИЯ x${g.streak}`;
+    const label = mult > 1 ? tr('СЕРИЯ x{v0} · МОНЕТЫ x{v1}', { v0: g.streak, v1: mult }) : tr('СЕРИЯ x{v0}', { v0: g.streak });
     txt(c, label, bx, by + 9 * S, Math.round(fs * pulse), hot && Math.sin(g.time * 30) > 0 ? '#fff2c0' : '#ffb02e', 'left', true, 70 * S);
     c.fillStyle = '#3a2a10'; c.fillRect(bx, by + 13 * S, 34 * S, 2 * S);
     c.fillStyle = hot ? '#ff6a3c' : '#ffb02e'; c.fillRect(bx, by + 13 * S, 34 * S * Math.max(0, g.streakT / 3), 2 * S);
@@ -881,8 +882,8 @@ function drawUI(g: Game, camX: number, camY: number) {
     const k = Math.min(1, (1.6 - t) * 5); // pop-in
     const sc = 0.6 + 0.4 * k + (1.6 - t < 0.25 ? Math.sin((1.6 - t) / 0.25 * Math.PI) * 0.25 : 0);
     c.globalAlpha = Math.min(1, t * 2.5);
-    txt(c, `КОМБО x${g.comboBanner.n}!`, w / 2, h * 0.3, Math.round(fs * 2 * sc), '#ffb02e', 'center');
-    txt(c, 'больше монет за убийства', w / 2, h * 0.3 + fs * 2.2, Math.round(fs * 0.8), '#ffe9a0', 'center');
+    txt(c, tr('КОМБО x{v0}!', { v0: g.comboBanner.n }), w / 2, h * 0.3, Math.round(fs * 2 * sc), '#ffb02e', 'center');
+    txt(c, tr('больше монет за убийства'), w / 2, h * 0.3 + fs * 2.2, Math.round(fs * 0.8), '#ffe9a0', 'center');
     c.globalAlpha = 1;
   }
 
@@ -943,12 +944,13 @@ function drawUI(g: Game, camX: number, camY: number) {
     c.globalAlpha = 0.9; c.fillStyle = '#0a0810'; c.fillRect(bx, by, bw, bh);
     c.globalAlpha = 1; c.strokeStyle = L.who === 'boss' ? '#a4501e' : '#3f7f96'; c.lineWidth = Math.max(1, S / 2);
     c.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-    const name = L.who === 'boss' ? cut.boss.def.name : g.player.hero.name;
+    const name = L.who === 'boss' ? tr(cut.boss.def.name) : tr(g.player.hero.name);
     txt(c, name, bx + S * 5, by + S * 5, Math.round(S * 4.2), L.who === 'boss' ? '#ff9a4a' : '#9fe3ff', 'left');
-    const shown = L.text.slice(0, Math.floor(cut.chars));
+    const lineText = tr(L.text);
+    const shown = lineText.slice(0, Math.floor(cut.chars));
     txt(c, shown, bx + S * 5, by + S * 10, Math.round(S * 4), '#f4ecd8', 'left', true, bw - S * 10);
-    if (cut.chars >= L.text.length) {
-      txt(c, 'E / Enter / клик — дальше', bx + bw - S * 5, by + bh - S * 3, Math.round(S * 3), '#9a8f7a', 'right');
+    if (cut.chars >= lineText.length) {
+      txt(c, tr('E / Enter / клик — дальше'), bx + bw - S * 5, by + bh - S * 3, Math.round(S * 3), '#9a8f7a', 'right');
     }
   }
   // banner
@@ -963,21 +965,21 @@ function drawUI(g: Game, camX: number, camY: number) {
   // touch UI
   if (g.touch.on) drawTouch(g, c, w, h, fs);
   // mute indicator
-  if (muted) txt(c, 'ЗВУК ВЫКЛ', w - 8 * S, 60 * S + 4 * S, Math.round(fs * 0.7), '#888', 'right');
+  if (muted) txt(c, tr('ЗВУК ВЫКЛ'), w - 8 * S, 60 * S + 4 * S, Math.round(fs * 0.7), '#888', 'right');
 }
 
 // edge arrow pointing to the portal (or the boss room when known)
 function drawObjective(g: Game, c: CanvasRenderingContext2D, w: number, h: number, S: number, camX: number, camY: number) {
   let tx = 0; let ty = 0; let col = '#6ab8ff'; let label = '';
   if (g.portal) {
-    tx = g.portal.x; ty = g.portal.y; col = '#6ab8ff'; label = 'ПОРТАЛ';
+    tx = g.portal.x; ty = g.portal.y; col = '#6ab8ff'; label = tr('ПОРТАЛ');
   } else {
     const rooms = g.level.rooms;
     const bossRoom = rooms.find((r) => r.type === 'boss' && r.state !== 'cleared');
     if (!bossRoom) return;
     const known = bossRoom.visited || (bossRoom.parent >= 0 && rooms[bossRoom.parent].visited) || rooms.some((o) => o.parent === bossRoom.id && o.visited);
     if (!known) return;
-    tx = (bossRoom.x + bossRoom.w / 2) * T; ty = (bossRoom.y + bossRoom.h / 2) * T; col = '#ff5a5a'; label = 'БОСС';
+    tx = (bossRoom.x + bossRoom.w / 2) * T; ty = (bossRoom.y + bossRoom.h / 2) * T; col = '#ff5a5a'; label = tr('БОСС');
   }
   const sx = tx - camX; const sy = ty - camY;
   const m = 26 * S;
@@ -1064,7 +1066,7 @@ function drawWeaponPanel(g: Game, c: CanvasRenderingContext2D, wx: number, wy: n
   c.strokeStyle = ready ? '#7bf0a0' : '#4a5070'; c.lineWidth = Math.max(2, S * 0.7); c.beginPath(); c.arc(sx, sy, sr, 0, Math.PI * 2); c.stroke();
   const icon = { knight: '⚔', rogue: '»', wizard: '✦', engineer: '⚙', paladin: '✚', hunter: '➶', berserker: '☠', raven: '↯', thunder: 'ϟ', aurel: '⧗' }[p.hero.id] || '★';
   txt(c, icon, sx, sy + 1, Math.round(S * 8), ready ? '#fff' : '#889', 'center', false);
-  txt(c, ready ? 'ПРОБЕЛ' : p.skillCd.toFixed(1), sx, sy + sr + 5 * S, Math.round(fs * 0.75), ready ? '#7bf0a0' : '#99a', 'center');
+  txt(c, ready ? tr('ПРОБЕЛ') : p.skillCd.toFixed(1), sx, sy + sr + 5 * S, Math.round(fs * 0.75), ready ? '#7bf0a0' : '#99a', 'center');
 
   // current weapon
   const drawSlot = (idx: number, x: number, y: number, ww: number, hh: number, active: boolean) => {
@@ -1081,7 +1083,7 @@ function drawWeaponPanel(g: Game, c: CanvasRenderingContext2D, wx: number, wy: n
       txt(c, wi.def.name, x + ww * 0.42, y + hh * 0.26, Math.round(fs * 0.8), col, 'left', true, ww * 0.55);
       c.save();
       c.textAlign = 'left';
-      txt(c, wi.def.cost > 0 ? `⚡ ${wi.def.cost}` : 'бесплатно', x + ww * 0.42, y + hh * 0.7, Math.round(fs * 0.8), wi.def.cost > p.energy ? '#ff6a6a' : '#6ab0ff', 'left');
+      txt(c, wi.def.cost > 0 ? `⚡ ${wi.def.cost}` : tr('бесплатно'), x + ww * 0.42, y + hh * 0.7, Math.round(fs * 0.8), wi.def.cost > p.energy ? '#ff6a6a' : '#6ab0ff', 'left');
       c.restore();
       if (wi.cd > 0 && wi.def.charge === 0) { c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(x, y + hh - 3, ww * Math.min(1, wi.cd * wi.def.rate), 3); }
     }
@@ -1089,7 +1091,7 @@ function drawWeaponPanel(g: Game, c: CanvasRenderingContext2D, wx: number, wy: n
   drawSlot(1 - p.cur, wx - pw - 34 * S, wy - ph * 0.8, 30 * S, ph * 0.8, false);
   drawSlot(p.cur, wx - pw, wy - ph, pw, ph, true);
   if (p.weapons[1]) txt(c, 'Q', wx - pw - 4 * S, wy - ph * 0.8 - 2 * S, Math.round(fs * 0.7), '#99a', 'right');
-  if (p.dual > 0) txt(c, `ДВОЙНОЙ ОГОНЬ ${p.dual.toFixed(1)}`, wx - pw / 2, wy - ph - 3 * S, Math.round(fs * 0.7), '#ffc83d', 'center');
+  if (p.dual > 0) txt(c, tr('ДВОЙНОЙ ОГОНЬ {v0}', { v0: p.dual.toFixed(1) }), wx - pw / 2, wy - ph - 3 * S, Math.round(fs * 0.7), '#ffc83d', 'center');
 }
 
 function drawTouch(g: Game, c: CanvasRenderingContext2D, w: number, h: number, fs: number) {
@@ -1097,7 +1099,7 @@ function drawTouch(g: Game, c: CanvasRenderingContext2D, w: number, h: number, f
   const ring = (x: number, y: number, r: number, col: string) => { c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke(); };
   if (t.moveId >= 0) { ring(t.mox, t.moy, 50, 'rgba(255,255,255,0.35)'); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(t.mx, t.my, 20, 0, Math.PI * 2); c.fill(); }
   if (t.aimId >= 0) { ring(t.aox, t.aoy, 50, 'rgba(255,120,120,0.4)'); c.fillStyle = 'rgba(255,120,120,0.4)'; c.beginPath(); c.arc(t.ax, t.ay, 20, 0, Math.PI * 2); c.fill(); }
-  const names: Record<string, string> = { skill: 'СКИЛЛ', swap: 'СМЕНА', use: 'E' };
+  const names: Record<string, string> = { skill: tr('СКИЛЛ'), swap: tr('СМЕНА'), use: 'E' };
   for (const b of g.touchButtons(w, h)) {
     c.fillStyle = 'rgba(20,24,40,0.6)'; c.beginPath(); c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.fill();
     ring(b.x, b.y, b.r, 'rgba(255,255,255,0.5)');

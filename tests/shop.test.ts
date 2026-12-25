@@ -162,6 +162,7 @@ import { openChest, spinWheel } from '../game/meta';
   check('rarity weights sum to 100', RARITIES.reduce((s, r) => s + r.weight, 0) === 100);
   check('chest pool has no free hero', CHEST_POOL.every((h) => h.source !== 'free'));
   check('wheel weights sum to 100', WHEEL_PRIZES.reduce((s, p) => s + p.weight, 0) === 100);
+  check('wheel prizes are only coins or sparks', WHEEL_PRIZES.every((p) => (p.kind === 'coins' || p.kind === 'sparks') && p.amount > 0));
   // rnd = 0 — первая редкость (обычная), первый боец в ней
   check('rollChestHero with rnd 0 gives a common hero', rollChestHero(CHEST_POOL, () => 0)?.rarity === 'common');
   // rnd почти 1 — последняя редкость (легендарная)
@@ -183,7 +184,7 @@ import { openChest, spinWheel } from '../game/meta';
   // колесо: первый раз сразу, потом час ожидания
   const t0 = 1_000_000_000_000;
   const s1 = spinWheel({ ...defaultMeta(), wallet: 0 }, t0, () => 0);
-  check('first wheel spin is free', s1.ok && s1.coins === WHEEL_PRIZES[0].coins && s1.meta.wallet === WHEEL_PRIZES[0].coins && s1.meta.wheelAt === t0);
+  check('first wheel spin is free and pays the first prize', s1.ok && s1.prize === WHEEL_PRIZES[0] && s1.meta.wallet === WHEEL_PRIZES[0].amount && s1.meta.wheelAt === t0);
   if (s1.ok) {
     const early = spinWheel(s1.meta, t0 + WHEEL_COOLDOWN_MS - 1000, () => 0);
     check('wheel is locked for an hour', !early.ok);

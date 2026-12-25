@@ -1,7 +1,10 @@
 // Настройки игры. Хранятся в localStorage и применяются сразу:
 // движок и рендер читают getSettings() каждый кадр, поэтому ползунки работают на лету.
 
+export type Lang = 'ru' | 'en';
+
 export interface Settings {
+  lang: Lang;          // язык интерфейса и текстов игры
   // звук
   muted: boolean;      // общий звук (M в игре)
   sfxVol: number;      // 0..1 громкость эффектов
@@ -18,6 +21,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  lang: 'ru',
   muted: false,
   sfxVol: 0.8,
   musicVol: 0.6,
@@ -38,6 +42,7 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULT_SETTINGS
   const s = { ...base };
   if (!raw || typeof raw !== 'object') return s;
   const r = raw as Record<string, unknown>;
+  s.lang = r.lang === 'en' || r.lang === 'ru' ? r.lang : s.lang;
   s.muted = bool(r.muted, s.muted);
   s.lighting = bool(r.lighting, s.lighting);
   s.dmgNumbers = bool(r.dmgNumbers, s.dmgNumbers);
@@ -51,6 +56,11 @@ export function sanitizeSettings(raw: unknown, base: Settings = DEFAULT_SETTINGS
   return s;
 }
 
+function detectLang(): Lang {
+  const nav = typeof navigator !== 'undefined' ? navigator.language || '' : '';
+  return nav.toLowerCase().startsWith('ru') ? 'ru' : 'en';
+}
+
 let cur: Settings = { ...DEFAULT_SETTINGS };
 const listeners = new Set<(s: Settings) => void>();
 
@@ -62,6 +72,8 @@ export function loadSettings(): Settings {
   let raw: unknown = null;
   try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { raw = null; }
   cur = sanitizeSettings(raw);
+  // первый запуск: язык по браузеру (русский, если браузер русский; иначе английский)
+  if (!(raw && typeof raw === 'object' && 'lang' in raw)) cur = { ...cur, lang: detectLang() };
   return cur;
 }
 

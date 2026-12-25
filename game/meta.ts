@@ -6,7 +6,8 @@ import { COMPANION_BY_ID } from './companions';
 import { COSMETIC_BY_ID, COSMETICS, type Cosmetic } from './cosmetics';
 import type { HeroDef, Rarity } from './types';
 import { CHEST_POOL, CHEST_PRICE, RARITY_BY_ID, rollChestHero } from './rarity';
-import { WHEEL_PRIZES, rollWheel, wheelReadyIn, formatWait } from './wheel';
+import { t } from './i18n';
+import { WHEEL_PRIZES, type WheelPrize, prizeLabel, rollWheel, wheelReadyIn, formatWait } from './wheel';
 
 export const META_KEY = 'ember_meta_v1';
 
@@ -138,21 +139,21 @@ export type Result = { ok: true; meta: Meta; msg: string } | { ok: false; error:
 
 export function buyHero(m: Meta, id: string): Result {
   const h = heroDef(id);
-  if (!h) return { ok: false, error: 'Такого бойца нет' };
-  if (h.source !== 'shop') return { ok: false, error: 'Этот боец выпадает из сундуков' };
-  if (m.heroes.includes(id)) return { ok: false, error: 'Уже куплен' };
+  if (!h) return { ok: false, error: t('Такого бойца нет') };
+  if (h.source !== 'shop') return { ok: false, error: t('Этот боец выпадает из сундуков') };
+  if (m.heroes.includes(id)) return { ok: false, error: t('Уже куплен') };
   const price = h.price ?? 0;
-  if (m.wallet < price) return { ok: false, error: `Не хватает монет: нужно ${price}` };
-  return { ok: true, msg: `${h.name} присоединился к отряду`, meta: { ...m, wallet: m.wallet - price, heroes: [...m.heroes, id] } };
+  if (m.wallet < price) return { ok: false, error: t('Не хватает монет: нужно {n}', { n: price }) };
+  return { ok: true, msg: t('{name} присоединился к отряду', { name: t(h.name) }), meta: { ...m, wallet: m.wallet - price, heroes: [...m.heroes, id] } };
 }
 
 export function buyWeapon(m: Meta, id: string): Result {
   const def = WEAPON_BY_ID[id];
   const price = WEAPON_PRICES[id];
-  if (!def || price === undefined) return { ok: false, error: 'Такого оружия нет' };
-  if (m.weapons.includes(id)) return { ok: false, error: 'Уже куплено' };
-  if (m.wallet < price) return { ok: false, error: `Не хватает монет: нужно ${price}` };
-  return { ok: true, msg: `${def.name} куплен`, meta: { ...m, wallet: m.wallet - price, weapons: [...m.weapons, id] } };
+  if (!def || price === undefined) return { ok: false, error: t('Такого оружия нет') };
+  if (m.weapons.includes(id)) return { ok: false, error: t('Уже куплено') };
+  if (m.wallet < price) return { ok: false, error: t('Не хватает монет: нужно {n}', { n: price }) };
+  return { ok: true, msg: t('{name} куплен', { name: t(def.name) }), meta: { ...m, wallet: m.wallet - price, weapons: [...m.weapons, id] } };
 }
 
 export function setLoadout(m: Meta, hero: string, weapon: string | null): Meta {
@@ -168,29 +169,29 @@ export function setCompanion(m: Meta, id: string | null): Meta {
 
 export function buyCompanion(m: Meta, id: string): Result {
   const c = COMPANION_BY_ID[id];
-  if (!c) return { ok: false, error: 'Такого компаньона нет' };
-  if (m.companions.includes(id)) return { ok: false, error: 'Уже куплен' };
-  if (m.gems < c.price) return { ok: false, error: `Не хватает кристаллов: нужно ${c.price} 💎` };
-  return { ok: true, msg: `${c.name} теперь с вами`, meta: { ...m, gems: m.gems - c.price, companions: [...m.companions, id] } };
+  if (!c) return { ok: false, error: t('Такого компаньона нет') };
+  if (m.companions.includes(id)) return { ok: false, error: t('Уже куплен') };
+  if (m.gems < c.price) return { ok: false, error: t('Не хватает кристаллов: нужно {n} 💎', { n: c.price }) };
+  return { ok: true, msg: t('{name} теперь с вами', { name: t(c.name) }), meta: { ...m, gems: m.gems - c.price, companions: [...m.companions, id] } };
 }
 
 // ---- косметика (искры 🔶)
 export function buyCosmetic(m: Meta, id: string): Result {
   const c = COSMETIC_BY_ID[id];
-  if (!c) return { ok: false, error: 'Такой косметики нет' };
-  if (m.cosmetics.includes(id)) return { ok: false, error: 'Уже куплено' };
-  if (m.sparks < c.price) return { ok: false, error: `Не хватает искр: нужно ${c.price} 🔶` };
-  return { ok: true, msg: `${c.name} куплен`, meta: { ...m, sparks: m.sparks - c.price, cosmetics: [...m.cosmetics, id] } };
+  if (!c) return { ok: false, error: t('Такой косметики нет') };
+  if (m.cosmetics.includes(id)) return { ok: false, error: t('Уже куплено') };
+  if (m.sparks < c.price) return { ok: false, error: t('Не хватает искр: нужно {n} 🔶', { n: c.price }) };
+  return { ok: true, msg: t('{name} куплен', { name: t(c.name) }), meta: { ...m, sparks: m.sparks - c.price, cosmetics: [...m.cosmetics, id] } };
 }
 
 // надеть / снять: одна вещь на каждый вид (след или трассер)
 export function toggleCosmetic(m: Meta, id: string): Result {
   const c = COSMETIC_BY_ID[id];
-  if (!c || !m.cosmetics.includes(id)) return { ok: false, error: 'Сначала купите' };
+  if (!c || !m.cosmetics.includes(id)) return { ok: false, error: t('Сначала купите') };
   const on = c.kind === 'trail' ? m.loadout.trail === id : m.loadout.tracer === id;
   const next = on ? null : id;
   const loadout = c.kind === 'trail' ? { ...m.loadout, trail: next } : { ...m.loadout, tracer: next };
-  return { ok: true, msg: on ? `${c.name} снят` : `${c.name} надет`, meta: { ...m, loadout } };
+  return { ok: true, msg: on ? t('{name} снят', { name: t(c.name) }) : t('{name} надет', { name: t(c.name) }), meta: { ...m, loadout } };
 }
 
 export function runCosmetics(m: Meta): { trail: string | null; tracer: string | null } {
@@ -203,11 +204,11 @@ export function questDone(q: Quest, t: Totals): boolean { return q.progress(t) >
 
 export function claimQuest(m: Meta, id: string): Result {
   const q = QUESTS.find((x) => x.id === id);
-  if (!q) return { ok: false, error: 'Нет такого квеста' };
-  if (m.claimed.includes(id)) return { ok: false, error: 'Награда уже получена' };
-  if (!questDone(q, m.totals)) return { ok: false, error: 'Квест ещё не выполнен' };
+  if (!q) return { ok: false, error: t('Нет такого квеста') };
+  if (m.claimed.includes(id)) return { ok: false, error: t('Награда уже получена') };
+  if (!questDone(q, m.totals)) return { ok: false, error: t('Квест ещё не выполнен') };
   const gems = q.gems ?? 0;
-  const msg = gems ? `+${q.reward} 🪙 и +${gems} 💎` : `+${q.reward} 🪙`;
+  const msg = gems ? t('+{n} 🪙 и +{g} 💎', { n: q.reward, g: gems }) : t('+{n} 🪙', { n: q.reward });
   return { ok: true, msg, meta: { ...m, wallet: m.wallet + q.reward, gems: m.gems + gems, claimed: [...m.claimed, id] } };
 }
 
@@ -258,14 +259,14 @@ export type ChestResult =
 
 // Открывает сундук: боец из пула, повтор возвращает монеты по редкости
 export function openChest(m: Meta, rnd: () => number = Math.random): ChestResult {
-  if (m.wallet < CHEST_PRICE) return { ok: false, error: `Не хватает монет: нужно ${CHEST_PRICE}` };
+  if (m.wallet < CHEST_PRICE) return { ok: false, error: t('Не хватает монет: нужно {n}', { n: CHEST_PRICE }) };
   const roll = rollChestHero(CHEST_POOL, rnd);
-  if (!roll) return { ok: false, error: 'В сундуках пока нет бойцов' };
+  if (!roll) return { ok: false, error: t('В сундуках пока нет бойцов') };
   const owned = m.heroes.includes(roll.hero.id);
   const refund = owned ? RARITY_BY_ID[roll.rarity].dupe : 0;
   const msg = owned
-    ? `${roll.hero.name} уже в отряде: +${refund} 🪙`
-    : `${roll.hero.name} присоединился к отряду`;
+    ? t('{name} уже в отряде: +{n} 🪙', { name: t(roll.hero.name), n: refund })
+    : t('{name} присоединился к отряду', { name: t(roll.hero.name) });
   return {
     ok: true,
     msg,
@@ -275,14 +276,17 @@ export function openChest(m: Meta, rnd: () => number = Math.random): ChestResult
 }
 
 export type WheelResult =
-  | { ok: true; meta: Meta; msg: string; index: number; coins: number }
+  | { ok: true; meta: Meta; msg: string; index: number; prize: WheelPrize }
   | { ok: false; error: string };
 
 // Бесплатное вращение раз в час
 export function spinWheel(m: Meta, now: number = Date.now(), rnd: () => number = Math.random): WheelResult {
   const left = wheelReadyIn(m.wheelAt, now);
-  if (left > 0) return { ok: false, error: `Следующее вращение через ${formatWait(left)}` };
+  if (left > 0) return { ok: false, error: t('Следующее вращение через {n}', { n: formatWait(left) }) };
   const index = rollWheel(rnd);
-  const coins = WHEEL_PRIZES[index].coins;
-  return { ok: true, index, coins, msg: `+${coins} 🪙`, meta: { ...m, wallet: m.wallet + coins, wheelAt: now } };
+  const prize = WHEEL_PRIZES[index];
+  const meta: Meta = prize.kind === 'coins'
+    ? { ...m, wallet: m.wallet + prize.amount, wheelAt: now }
+    : { ...m, sparks: m.sparks + prize.amount, wheelAt: now };
+  return { ok: true, index, prize, msg: `+${prizeLabel(prize)}`, meta };
 }
