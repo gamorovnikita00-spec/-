@@ -694,6 +694,14 @@ export const PROP_SPRITES: Record<string, SpriteSrc> = {
   chest2: chest('#c9a04a', '#8a6a24', '#ff6a3a'),
 };
 
+// первая строка растра, где есть непрозрачный пиксель (0, если пусто)
+export function firstVisibleRow(px: Uint8ClampedArray, w: number, h: number): number {
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 0) return y;
+  }
+  return 0;
+}
+
 // ---------- rasterizer (pure, works in node and in browser) ----------
 export interface Raster { w: number; h: number; px: Uint8ClampedArray }
 
