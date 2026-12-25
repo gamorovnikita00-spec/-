@@ -214,9 +214,10 @@ for (const floor of [2, 3]) {
   check('scythe kills enemies on all sides', alive === 0, { alive });
   check('6 kills -> streak 6', maxStreak === 6, { maxStreak, streakLog });
   // loot coins (1 per goblin * 6) may also have been picked up; measure streak bonus separately
-  const bonus = streakLog.map((s) => { const [st, c] = s.split(':').map(Number); return st >= 3 ? st * Math.min(4, 1 + Math.floor(st / 5)) : 0; }).reduce((a, b) => a + b, 0);
-  check('combo coins follow n * mult(n) per kill (streakLog)', streakLog.every((s) => { const [st, c] = s.split(':').map(Number); const exp = st >= 3 ? st * Math.min(4, 1 + Math.floor(st / 5)) : 0; return c === exp || c === exp + 1; }), { streakLog, coins: g.player.coins });
+  // бонус серии: плоский mult(n) за убийство при серии от 3, множитель не выше x2
+  check('combo coins follow mult(n) per kill (streakLog)', streakLog.every((s) => { const [st, c] = s.split(':').map(Number); const exp = st >= 3 ? Math.min(2, 1 + Math.floor(st / 5)) : 0; return c === exp || c === exp + 1; }), { streakLog, coins: g.player.coins });
   check('combo multiplier x2 at streak 5', g.comboMult() === 2 || g.streak === 0, { mult: g.comboMult(), streak: g.streak });
+  g.streak = 40; check('combo multiplier capped at x2 (long streak)', g.comboMult() === 2, { mult: g.comboMult() }); g.streak = 0;
   g.streak = 0; g.player.coins = 0;
   for (let k = 0; k < 20; k++) { const e = g.spawnEnemy('skeleton', px + 80, py, r.id); anyG.killEnemy(e, true); }
   check('silent kills give no streak bonus', g.player.coins === 0 && g.streak === 0, { coins: g.player.coins, streak: g.streak });
